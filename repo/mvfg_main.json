@@ -1,0 +1,5 @@
+[
+ {"slug": "ps5_mvfg_main", "name": "ps5-mvfg payload", "author": "Sword_PDF", "file": "payloads/ps5-mvfg-v0.10-test5v-auto.elf", "version": "0.10-test5v",
+  "description": "Frame generation for GTA VI (MVFG) by Sword_PDF. Starts with FruitBasket, before the game", "start": "boot", "stop": "kill",
+  "running": "name auto-ps5-mvfg.elf; lock /data/ps5-fg/state/auto.pid", "homepage": "https://github.com/mastersword64/ps5-mvfg"}
+]

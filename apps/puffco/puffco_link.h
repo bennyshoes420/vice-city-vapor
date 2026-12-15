@@ -1,0 +1,40 @@
+/* puffco_link.h - one Puffco over the PS5's Bluetooth: find it, connect, secure the link, unlock Lorax.
+   No FruitBasket calls in here, so tests/sim.c can run it on a PC. Single thread. */
+#ifndef PUFFCO_LINK_H
+#define PUFFCO_LINK_H
+#include "hci.h"
+#include "gatt.h"
+#include "smp.h"
+#include "lorax.h"
+
+typedef struct {
+    bool       valid;
+    bdaddr_t   addr;
+    uint8_t    addr_type;
+    smp_keys_t keys;          /* keys.have_ltk: reconnect by encrypting with the stored key, no pairing */
+    lorax_handles_t handles;  /* the Lorax service's handles: reconnect without discovery */
+} puffco_bond_t;
+
+enum { PL_OK = 0, PL_E_NOBT = -1, PL_E_NOTFOUND = -2, PL_E_CONNECT = -3, PL_E_NEEDS_PAIRING = -4, PL_E_GATT = -5,
+       PL_E_AUTH = -6 };
+
+typedef void (*pl_status_cb)(const char *msg, void *user);
+
+typedef struct {
+    hci_state_t   hci;
+    ble_conn_t    conn;
+    gatt_client_t gatt;
+    lorax_t       lrx;
+    bool          hci_ok, linked;
+    puffco_bond_t bond;       /* in: the Puffco paired before (if any); out: updated when bond_changed */
+    bool          bond_changed;
+    char          name[48], fw[32];
+    pl_status_cb  status; void *user;
+} puffco_link_t;
+
+int  pl_connect(puffco_link_t *L);     /* PL_* */
+void pl_disconnect(puffco_link_t *L);
+void pl_shutdown(puffco_link_t *L);    /* also lets go of the Bluetooth controller */
+bool pl_up(puffco_link_t *L);
+const char *pl_error_text(int e);
+#endif
