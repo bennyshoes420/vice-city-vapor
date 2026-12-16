@@ -74,5 +74,13 @@ src = src[:main] + '\n' + BUNDLE_ENSURE + src[main + 1:call] + '    bundle_ensur
 anchor = 'static void store_ensure(void) {\n'
 if anchor not in src: sys.exit('aio: no store_ensure() in this host.c (FruitBasket changed?)')
 src = src.replace(anchor, anchor + '#ifdef FB_NO_STORE\n    L("FruitBasket app: left out (an all-in-one build of its own apps only)"); return;\n#endif\n', 1)
+# AIO_NAME (the Makefile's: "Vice City Vapor"): the console popups say it, not FruitBasket ("... is ready - launch the
+# game"). Only the user-facing notifications; logs keep FruitBasket's name.
+POPUPS = ['"FruitBasket: the game crashed last time - restart the PS5 before playing"', '"FruitBasket is ready - open the phone"',
+          '"FruitBasket is ready - launch the game"', '"FruitBasket updated: close the game to finish the update"']
+for q in POPUPS:
+    if q not in src: sys.exit('aio: popup %s not in this host.c (FruitBasket changed?)' % q)
+    src = src.replace(q, 'AIO_NAME "%s' % q[len('"FruitBasket'):])
+src = '#ifndef AIO_NAME\n#define AIO_NAME "FruitBasket"\n#endif\n' + src
 p = os.path.join(out, 'host.c')
 if not os.path.exists(p) or open(p).read() != src: open(p, 'w').write(src)

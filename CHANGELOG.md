@@ -24,7 +24,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 ### Puffco only, no FruitBasket
 - New `Puffco-AIO.elf` (`make aio`): one ELF to send, no FruitBasket install. It has FruitBasket's phone host built in
   with the Puffco app and leaves the FruitBasket app out, so only Puffco shows on the phone. `install-puffco.elf`
-  stays for people who use FruitBasket.
+  stays for people who use FruitBasket. Its console popups say **Vice City Vapor** ("Vice City Vapor is ready - launch
+  the game").
 
 ### Fixes and other changes
 - Buttons answer faster: a press stops the Bluetooth status poll so its command goes first (presses waited up to 12 s

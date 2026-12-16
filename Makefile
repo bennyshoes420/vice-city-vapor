@@ -28,11 +28,13 @@ dial-preview: $(B)/peak.h
 # FruitBasket's phone host (phoned: it hooks the game's phone) with this app built in and the FruitBasket app (store)
 # left out, so only Puffco shows on the phone. It installs the app (when missing or older) and starts it.
 SDKD := ../../sdk
+# the console popups' name ("Vice City Vapor is ready - launch the game")
+AIO_NAME := Vice City Vapor
 AIO_CFLAGS := -target x86_64-sie-ps5 -Wl,--build-id=sha1 -O2 -Wall -Wno-unused-function -I$(SDKD)/runtime -I$(SDKD)/build -DFB_BUNDLE
 AIO_CC = $(CC) $(AIO_CFLAGS) -DPHONED_VERSION='"'$$(cat $(SDKD)/build/phoned.version)'"' \
 	  -DFB_STAMP='"PHSTAMP:'$$(cat $(B)/aio/host.c $(B)/aio/bundle.h | sha1sum | cut -c1-16)':'$$(date +%s)'"'
 aio: $(B)/$(APP).elf $(B)/app.json
 	$(MAKE) -C $(SDKD) build/phoned.elf
 	python3 aio/aio.py $(SDKD) $(B)/aio .
-	$(AIO_CC) -DFB_NO_STORE -o $(B)/Puffco-AIO.elf $(B)/aio/host.c -lkernel_sys -lpthread
+	$(AIO_CC) -DFB_NO_STORE -DAIO_NAME='"$(AIO_NAME)"' -o $(B)/Puffco-AIO.elf $(B)/aio/host.c -lkernel_sys -lpthread
 	@ls -l $(B)/Puffco-AIO.elf
