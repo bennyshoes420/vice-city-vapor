@@ -262,6 +262,7 @@ static unsigned g_seen = ~0u;
 static double g_off_armed;
 
 static const char *state_text(int s);
+static void start_tick(double now);
 
 static char g_tlast[PHONE_TEXTS][64];
 static void text_if_changed(int i, const char *s) {          // texts that change at the tick rate: send only news
@@ -802,6 +803,7 @@ void app_tick(double now) {
     bool on = s.link == L_ONLINE; unsigned ok = on ? s.st.ok : 0;
     if (on && (ok & PF_DABS) && s.st.dabs) hist_note(s.st.dabs);
     if (g_page != drawn_page) { memset(g_tlast, 0, sizeof g_tlast); g_seen = ~0u; }   // the page's own texts again
+    start_tick(now);
     dial_tick(now, &s, on, ok);
     color_tick();
     quarters_tick();
@@ -834,7 +836,27 @@ void app_tick(double now) {
     list_refresh(&s);
 }
 
+static int event_page(int ev) {                    // the page an app event's button is on (-1: any)
+    if (ev == EV_PUFFCO_START || ev == EV_PUFFCO_BOOST || ev == EV_PUFFCO_STOP || ev == EV_PUFFCO_CONNECT
+        || ev == EV_PUFFCO_DISCONNECT || ev == EV_PUFFCO_FORGET || ev == EV_PUFFCO_POWEROFF) return PG_HOME;
+    if (ev == EV_PUFFCO_PROF0 || ev == EV_PUFFCO_PROF1 || ev == EV_PUFFCO_PROF2 || ev == EV_PUFFCO_PROF3) return PG_PROFILES;
+    if (ev == EV_PUFFCO_LANTERN || ev == EV_PUFFCO_LCOLOR || ev == EV_PUFFCO_LANIM || ev == EV_PUFFCO_LBRI || ev == EV_PUFFCO_STEALTH) return PG_LIGHTING;
+    if (ev >= EV_PUFFCO_HUE && ev <= EV_PUFFCO_COLOR_CANCEL) return PAGE_COLOR;
+    return -1;
+}
+// Start is held for a moment before it heats: the hidden copy of Home under the app's pages keeps its focus on the
+// Start card, and the game sends that card's Cross along with whatever was really pressed (PS5 log, 2026-12-16: every
+// list row, Stop and Disconnect came as Start + the real event, so the Puffco heated while moving through the menus).
+// Another event within START_HOLD_S means the Start was that echo: it is dropped (not LOOK_NOP: Home's first focus,
+// the heat screen, now does nothing, so that is the echo a real Start comes with).
+#define START_HOLD_S 0.35
+static double g_start_at;
+static void start_tick(double now) {
+    if (g_start_at && now - g_start_at >= START_HOLD_S) { g_start_at = 0; phone_log("Start -> cmd %d", C_START); push_cmd(C_START); }
+}
 void app_event(int ev) {
+    if (ev == EV_PUFFCO_START) { if (g_page == PG_HOME) g_start_at = phone_now(); else phone_log("Start ignored: not on Home (page %d)", g_page); return; }
+    if (g_start_at && ev != EV_LOOK_NOP && ev != PHONE_EV_SHOWN && ev != PHONE_EV_HIDDEN) { g_start_at = 0; phone_log("Start dropped: event %d came with it", ev); }
     if (ev >= PHONE_EV_PAGE(0) && ev < PHONE_EV_PAGE(16)) {
         int was = g_page; g_page = ev - PHONE_EV_PAGE(0);
         if (g_page == PAGE_COLOR) {
@@ -858,6 +880,11 @@ void app_event(int ev) {
     if (ev == PHONE_EV_SHOWN) { g_shown = 1; return; }
     if (ev == PHONE_EV_HIDDEN) { g_shown = 0; return; }
     bool left = PHONE_EV_IS_LEFT(ev); int base = left ? ev & ~PHONE_EV_LEFT : ev, dir = left ? -1 : 1;
+    // Home stays loaded under the other pages and its focused button still takes Cross there: Cross on a Profiles row
+    // also sent Start (PS5 test, 2026-12-16: the Puffco heated while moving through the menus). A page's events count
+    // only while that page is on screen.
+    int want = event_page(base);
+    if (want >= 0 && want != g_page) { phone_log("event %d ignored: its page %d isn't on screen (page %d)", ev, want, g_page); return; }
     if (base >= EV_PUFFCO_HUE && base <= EV_PUFFCO_COLOR_CANCEL) { if (K.open) color_event(base, dir); return; }
     if (base == EV_PUFFCO_LCOLOR || base == EV_PUFFCO_LANIM || base == EV_PUFFCO_LBRI) { lighting_event(base, dir); g_seen = ~0u; return; }
     if (left) return;

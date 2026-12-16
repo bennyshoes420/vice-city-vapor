@@ -27,6 +27,12 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   stays for people who use FruitBasket.
 
 ### Fixes and other changes
+- The Puffco no longer heats by itself while you move through the menus: the game sent Home's Start along with other
+  presses (list rows, Stop, Disconnect). Start now waits a moment and is dropped when another press comes with it, and
+  only counts on Home.
+- Profile colours read on newer Peak Pro firmware, which keeps them as 8 raw bytes: the Color page no longer says it
+  couldn't read the colour, and the dots on Profiles and Home show each profile's colour.
+- Scrolling up on Home and Metrics goes back to the top of the page before reaching About.
 - Puffco no longer stops at a "Needs FruitBasket 0.2.9" screen when FruitBasket has its lists off for a game session
   (seen with `Puffco-AIO.elf`). The Profiles list is optional now: without it, Profiles shows the 4 profiles as plain
   rows you can pick, and the rest of the app works as usual.

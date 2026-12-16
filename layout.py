@@ -94,6 +94,12 @@ M = pt(12)                     # the pages' side margin
 CW = look.W - 2 * M            # a full-width card
 
 
+def STOP():
+    """A focus stop that does nothing on Cross: the D-pad steps through a page of tiles (the page scrolls with it), so Up
+    reaches the top of the page before the nav bar's About."""
+    return [focusable(), selectable(event('LOOK_NOP'))]
+
+
 def card(name, kids, w, h, m=(0, 0, 0, 0), behaviors=None, binding=None):
     """A rounded card in the cell colour (the Puffco app's tiles); with behaviors it lights up while focused."""
     bg = [rect('RECT_%sBg' % name, color=look.CELL, radius=pt(10), lp=FILL())]
@@ -120,7 +126,10 @@ def home():
     hero = panel('PAN_Hero', [
         image('IMG_Dial', TEX_DIAL, LP(w=HERO, h=HERO, ha='HALIGN_CENTER'), fill=True),
         over('TXT_Big', TEXT(0), HERO // 2 - pt(40), pt(58), style='WIDGET_HEADER_TEXT'),
-        over('TXT_Sub', TEXT(9), HERO // 2 + pt(26), pt(12))], LP(h=HERO))
+        over('TXT_Sub', TEXT(9), HERO // 2 + pt(26), pt(12))], LP(h=HERO),
+        # focusable (Cross does nothing): the page opens here, not on Start, and Up from Start scrolls back to the top
+        # before the nav bar's About
+        STOP())
     name = label('TXT_Name', ' ', 'WIDGET_HEADER_TEXT', LP(w=look.W - 60, ha='HALIGN_CENTER'), color=look.INK,
                  size=pt(22), halign='CENTER', binding=bind_text(TEXT(2)))
     pw = pt(150)
@@ -222,9 +231,9 @@ def metrics():
                                 txt('TXT_MTotal', ' ', pt(30), pt(14), pt(28), binding=bind_text(TEXT(0)), style='WIDGET_HEADER_TEXT'),
                                 txt('TXT_MAvgT', 'Avg a day', pt(11), pt(14), pt(10), look.GRAY, ha='HALIGN_RIGHT'),
                                 txt('TXT_MAvg', ' ', pt(17), pt(14), pt(28), binding=bind_text(TEXT(9)), ha='HALIGN_RIGHT')],
-                 CW, pt(70), m=(M, pt(10), 0, pt(10)))
+                 CW, pt(70), m=(M, pt(10), 0, pt(10)), behaviors=STOP())
     chart = panel('PAN_Chart', [image('IMG_Chart%d' % i, TEX_WHEEL[i], LP(w=q + 2, h=q + 2, ha='HALIGN_LEFT', va='VALIGN_TOP', m=(q * i - 1, -1, 0, 0)), fill=True)
-                                for i in range(2)], LP(w=CW, h=q, ha='HALIGN_LEFT', m=(M, 0, 0, 0)))
+                                for i in range(2)], LP(w=CW, h=q, ha='HALIGN_LEFT', m=(M, 0, 0, 0)), STOP())
     cap = label('TXT_MCap', 'Dabs a day, the last 14 days (today on the right)', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(4), 0, pt(10))),
                 color=look.GRAY, size=pt(11))
     hw = (CW - pt(10)) // 2; th = pt(84)
@@ -234,7 +243,7 @@ def metrics():
     row1 = stack('STACK_MRow1', [tile('MToday', 'Today', TEXT(6), (0, 0, 0, 0)), tile('MStreak', 'Current Streak', TEXT(7), (pt(10), 0, 0, 0))],
                  LP(ha='HALIGN_LEFT', m=(M, 0, 0, pt(10))), horizontal=True, padding=0)
     best = card('PAN_MBest', [txt('TXT_MBestT', 'Personal best streak', pt(13), pt(14), pt(10), look.GRAY),
-                              txt('TXT_MBest', ' ', pt(24), pt(14), pt(30), binding=bind_text(TEXT(1)), style='WIDGET_HEADER_TEXT')], CW, th, m=(M, 0, 0, pt(8)))
+                              txt('TXT_MBest', ' ', pt(24), pt(14), pt(30), binding=bind_text(TEXT(1)), style='WIDGET_HEADER_TEXT')], CW, th, m=(M, 0, 0, pt(8)), behaviors=STOP())
     note = label('TXT_MNote', 'Counted on this PS5 from the days the app sees your Puffco.', 'WIDGET_SUBHEADER_TEXT',
                  LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(4), 0, 0)), color=look.GRAY, size=pt(11))
     return stack('STACK_Metrics', [total, chart, cap, row1, best, note], LP(), padding=0)

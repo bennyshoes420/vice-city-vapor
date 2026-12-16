@@ -261,9 +261,13 @@ static int color_item(const uint8_t *b, int n, int j, uint8_t rgb[3], int depth)
     if (major == 4 && len > 0) return color_item(b, n, j, rgb, depth + 1);
     return -1;
 }
+/* Newer firmware (seen on a Peak Pro, 2026-12-16) keeps a profile's colour as the lantern's 8 raw bytes, not CBOR:
+   r g b 0 anim 0 0 0 (e.g. e9 16 16 00 01 00 00 00) */
+static int color_raw(int n) { return n >= 3 && n <= 16; }
 int puffco_color_from_cbor(const uint8_t *b, int n, uint8_t rgb[3]) {
     for (int i = 0; i + 6 <= n; i++)
         if (b[i] == 0x65 && !memcmp(b + i + 1, "color", 5) && color_item(b, n, i + 6, rgb, 0) == 0) return 0;
+    if (color_raw(n)) { memcpy(rgb, b, 3); return 0; }
     return -1;
 }
 static int patch_item(uint8_t *b, int n, int j, const uint8_t rgb[3], int depth) {
@@ -294,6 +298,7 @@ int puffco_color_patch(uint8_t *b, int n, const uint8_t rgb[3]) {
     int cnt = 0;
     for (int i = 0; i + 6 <= n; i++)
         if (b[i] == 0x65 && !memcmp(b + i + 1, "color", 5)) cnt += patch_item(b, n, i + 6, rgb, 0);
+    if (!cnt && color_raw(n)) { memcpy(b, rgb, 3); cnt = 1; }   /* the raw form: r g b first */
     return cnt;
 }
 
