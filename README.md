@@ -61,6 +61,9 @@ and every device each scan heard); `/data/fruitbasket/phoned/phoned.log` for the
 version and build time. "No paired Puffco nearby" means Connect found none it knows: use Pair new Puffco. If the
 Puffco isn't found at all, something else (a phone) is probably connected to it.
 
+If it keeps dropping, move the Puffco closer to the PS5 (about 1 m). From across the room the signal is weak and the
+link drops every 15-30 s; up close it held. Don't put an already paired Puffco into pairing mode while connected.
+
 Renamed Puffcos are found by their Puffco Bluetooth service and address, whatever the name. If yours still isn't
 found, put its name (or part of it) on a line in `/data/fruitbasket/apps/puffco/name.txt`.
 

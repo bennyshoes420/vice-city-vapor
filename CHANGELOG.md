@@ -37,22 +37,22 @@ release: in testing it couldn't hold a steady Bluetooth link yet.
 - **Paired Puffcos** page: every Puffco paired with this PS5 (up to 4), the connected one marked, Forget on each (press
   twice) and Forget all. Forget removes only this PS5's pairing: the Puffco keeps its profiles and settings. Using it
   again takes pairing mode and Pair new Puffco.
-- Stays connected: the link starts at the connection parameters a Peak Pro asks for (15 ms, 2 s), so it never has to
-  change them (each change dropped the link about 10 s later), and answers the Puffco's request for them (left
-  unanswered, a Peak Pro dropped the link every 30 s).
-- After a drop it reconnects by itself, a few quick tries first, keeping the pairing; a saved key that fails twice is
-  replaced by a fresh pairing.
+- Stays connected: the link runs at 30-50 ms with a 6 s timeout (as 1.0.1) and turns down a Peak Pro's request for
+  15 ms. At 15 ms the PS5's Bluetooth chip, which it shares with the DualSense, lost the link every few seconds.
+  It always answers the Puffco's request (left unanswered, a Peak Pro dropped the link every 30 s).
+- After a drop it reconnects by itself, keeping the pairing. A link that drops while it's being set up is tried again
+  at once instead of showing "Couldn't connect". A saved key that the Puffco refuses twice is replaced by a fresh
+  pairing; a lost link never counts against the key.
+- If the Puffco stops answering while the app still shows Connected (seen after it was put into pairing mode), the app
+  drops that link after 3 timeouts in a row and reconnects.
+- Bluetooth reads that failed to be queued again are put back, so the PS5's own Bluetooth stack can't slowly take all
+  the Puffco's replies.
+- Keep the Puffco close to the PS5 (about 1 m worked best in testing): from across the room the signal was weak and
+  the link dropped every 15-30 s.
 - Puffcos with a custom name are found (Puffco's Bluetooth company id 0x0c03, service and address ranges).
 - Pairing trades identity keys both ways, as phones do.
 
 ### Fixes
-- (test19, under test) The link stays at 30-50 ms (as 1.0.1) and turns down a Puffco's request for 15 ms: at 15 ms the
-  PS5's chip, shared with the DualSense, lost the link every few seconds at times (41 drops in 6 minutes).
-- (test21, under test) A link that drops while it is being set up is connected again at once instead of showing
-  "Couldn't connect", and that no longer counts as a failed key (which used to force a fresh pairing).
-- (test22, under test) If the Puffco stops answering while the app still shows Connected (seen after it was put into
-  pairing mode), the app drops that link after 3 timeouts in a row and reconnects. Bluetooth reads that failed to be
-  queued again are put back, so the PS5's own Bluetooth stack can't slowly take all the Puffco's replies.
 - Buttons answer faster: a press goes before the Bluetooth poll and before the heat screen's next frame, and the phone
   shows it at once (Starting..., Stopping...). The heat screen runs at 20 fps while heating and 2 fps otherwise.
 - The Puffco no longer heats by itself while you move through the menus (the game sent Home's Start along with other
