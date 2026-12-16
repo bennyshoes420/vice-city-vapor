@@ -11,7 +11,8 @@ release: in testing it couldn't hold a steady Bluetooth link yet.
 - The app is called **Vice City Vapor** on the phone (home icon, title, About). Its id stays `puffco`. The repo is now
   `bennyshoes420/vice-city-vapor` (the old `puffco-ps5` link redirects).
 - One ELF, no FruitBasket install: `Vice-City-Vapor-AIO.elf` has FruitBasket's phone host built in with only this app.
-  It leaves out the FruitBasket store app and FruitBasket's audio payload. Its PS5 popups say Vice City Vapor and show
+  It leaves out the FruitBasket store app and FruitBasket's audio payload, and never hands over to a FruitBasket host
+  installed on the same PS5 (FruitBasket 0.3.1's took over from it and the PS5 crashed when the game started). Its PS5 popups say Vice City Vapor and show
   the version and build time ("Vice City Vapor 1.0.2 is ready - launch the game (built ...)"), and so do the logs.
 
 ### Laid out like the Puffco app

@@ -100,5 +100,10 @@ for a in (a1, a2):
     if src.count(a) != 1: sys.exit('aio: %r not once in this host.c (FruitBasket changed?)' % a)
 src = src.replace(a1, a1 + '#ifdef FB_NO_AUDIOD\n    L("app audio: left out (this all-in-one makes no sound)"); return;\n#endif\n', 1)
 src = src.replace(a2, a2 + '#ifdef FB_NO_AUDIOD\n    if (!strcmp(slug, "audiod")) return 1;\n#endif\n', 1)
+# No handing over to an installed FruitBasket host: FruitBasket's phoned 0.3.1, installed next to the AIO, took over from
+# the AIO's 0.3.0 at start, then fought the hooks the AIO had placed in the game, and the PS5 crashed (2026-12-16).
+a3 = 'static int host_newer(char ver[24], char restart[16]) {   // the installed phoned package: newer than this one, not bad\n'
+if src.count(a3) != 1: sys.exit('aio: host_newer() not once in this host.c (FruitBasket changed?)')
+src = src.replace(a3, a3 + '#ifdef FB_NO_STORE\n    ver[0] = 0; if (restart) restart[0] = 0; return 0;   // (an all-in-one keeps its own host)\n#endif\n', 1)
 p = os.path.join(out, 'host.c')
 if not os.path.exists(p) or open(p).read() != src: open(p, 'w').write(src)
