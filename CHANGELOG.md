@@ -2,11 +2,11 @@
 
 Versions follow the repo's commits: one squashed commit per release (2nd commit = v1.0.2).
 
-## v1.0.3 (unreleased)
+## v1.0.3 (2026-12-16)
 
-The FruitBasket store version: `install-vice-city-vapor.elf`, built with the FruitBasket 0.3.1 SDK, runs on
+In the FruitBasket store. One download: `install-vice-city-vapor.elf`, built with the FruitBasket 0.3.1 SDK, runs on
 FruitBasket's own phone host. The all-in-one ELF bundled its own copy of that host, which clashed with FruitBasket as
-soon as FruitBasket updated (issue #3).
+soon as FruitBasket updated (issue #3), so it is retired.
 
 ### Fixes
 - Profiles no longer stay on "Reading...": on the slower Bluetooth link a status poll could take over a second, and the

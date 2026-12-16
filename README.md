@@ -20,14 +20,14 @@ What's new: [CHANGELOG.md](CHANGELOG.md)
 
 ## Install
 
-On a jailbroken PS5 with GTA VI 01.002.001: send `Vice-City-Vapor-AIO.elf` from [Releases](../../releases/latest)
-with your payload loader, once each boot. It carries the phone host it needs (FruitBasket's), installs the app and
-puts only Vice City Vapor on the phone. Don't run FruitBasket at the same time.
+**From the FruitBasket store** (FruitBasket 0.3.1 or newer, GTA VI 01.002.001 on a jailbroken PS5): open FruitBasket on
+the phone and install **Vice City Vapor**. Or send `install-vice-city-vapor.elf` from [Releases](../../releases/latest)
+to your payload loader while FruitBasket runs. Updates come through the store.
 
-After loading a new version, close GTA VI fully and open it again: the game keeps the phone screen it first loaded.
+After installing a new version, close GTA VI fully and open it again: the game keeps the phone screen it first loaded.
 
-(A FruitBasket add-on, `install-vice-city-vapor.elf` / `make release`, builds from this repo but isn't released yet:
-it can't hold a steady Bluetooth link so far.)
+The all-in-one `Vice-City-Vapor-AIO.elf` (1.0.2) is retired: it carried its own copy of FruitBasket's phone host, which
+clashed with FruitBasket as soon as FruitBasket updated. If you used it, take it out of your payload loader.
 
 ## First pairing
 
@@ -61,7 +61,7 @@ and every device each scan heard); `/data/fruitbasket/phoned/phoned.log` for the
 version and build time. "No paired Puffco nearby" means Connect found none it knows: use Pair new Puffco. If the
 Puffco isn't found at all, something else (a phone) is probably connected to it.
 
-If it keeps dropping, move the Puffco closer to the PS5 (about 1 m). From across the room the signal is weak and the
+If it keeps dropping, move the Puffco closer to the PS5 (about 1 m), and keep your phone's Bluetooth off. From across the room the signal is weak and the
 link drops every 15-30 s; up close it held. Don't put an already paired Puffco into pairing mode while connected.
 
 Renamed Puffcos are found by their Puffco Bluetooth service and address, whatever the name. If yours still isn't
@@ -88,8 +88,8 @@ Pillow. The app builds inside a FruitBasket checkout:
 git clone https://github.com/hadobedo/FruitBasket
 git clone https://github.com/bennyshoes420/vice-city-vapor FruitBasket/apps/puffco
 cd FruitBasket/apps/puffco
-make aio          # build/Vice-City-Vapor-AIO.elf: the release (Vice City Vapor only, no FruitBasket needed)
-make vcv          # that and the FruitBasket add-on (build/install-vice-city-vapor.elf, not released yet)
+make vcv          # build/install-vice-city-vapor.elf: the release, FruitBasket's store installer
+make aio          # build/Vice-City-Vapor-AIO.elf: the retired all-in-one (bundles FruitBasket 0.3.0's host)
 make bt-test      # the Bluetooth stack against a simulated PS5 controller and Peak Pro, on a PC
 make check        # FruitBasket's pre-release checks
 make dial-preview # the heat screen's frames on a PC (build/dial-frames.raw)
