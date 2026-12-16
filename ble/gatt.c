@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* gatt.c - GATT client: discovery, read / write, notifications, with retries for responses the kernel took. */
 #include "gatt.h"
 #include <stdio.h>

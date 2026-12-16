@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* puffco_link.h - one Puffco over the PS5's Bluetooth: find it, connect, secure the link, unlock Lorax.
    No FruitBasket calls in here, so tests/sim.c can run it on a PC. Single thread. */
 #ifndef PUFFCO_LINK_H

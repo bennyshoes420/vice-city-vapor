@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /*
  * sim.c - a PC stand-in for the PS5's Bluetooth controller 0 and a Puffco Peak Pro, behind hci_usb_*.
  * Virtual time: hci_clock_ms() only moves when the host waits, so timeouts cost nothing to run.

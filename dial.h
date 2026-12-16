@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* dial.h - Home's picture: the Peak Pro lit in the profile's colour, and the animated heat screen, modelled on the Puffco app's: a thin ring on a background tinted
    with the heat profile's colour, an arc that grows clockwise from the top while the chamber heats with smoke pouring
    off it, and a ring of ticks when the cycle is done. Drawn in C, 256 x 256, sent as BC7 at up to 30 fps on the live

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /*
  * hci_usb.c - the PS5's Bluetooth controller 0 over FreeBSD's ugen "USB FS" ioctls (what libusb uses there).
  *

@@ -120,4 +120,4 @@ Not affiliated with Puffco, Rockstar Games, Take-Two or Sony.
 
 ## License
 
-GPLv3, the same as FruitBasket, whose SDK this app is built with. See [LICENSE](LICENSE).
+GPLv3 or later, the same as FruitBasket, whose SDK this app is built with. See [LICENSE](LICENSE) and [NOTICE](NOTICE): copies and modified versions keep the copyright lines and credit Vice City Vapor by bennyshoes420.

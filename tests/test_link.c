@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /*
  * test_link.c - the whole host stack (hci, smp, gatt, lorax, puffco_link) against tests/sim.c.
  * Scenarios: first pairing, reconnect with the stored key, every control, lost Connection Complete, a stale link

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* aes128.c - AES-128 encryption of one block (FIPS-197), for SMP's e() function. Encrypt only. */
 #include "aes128.h"
 #include <string.h>

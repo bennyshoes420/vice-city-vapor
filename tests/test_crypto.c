@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* Known-answer tests: AES-128 (FIPS-197 C.1) and SMP c1 / s1 (Bluetooth Core spec Vol 3 Part H 2.2.3, 2.2.4). */
 #include <stdio.h>
 #include <string.h>

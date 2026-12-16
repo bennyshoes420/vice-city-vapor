@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /*
  * smp.h - LE Security Manager, central role: LE legacy pairing, "Just Works" (TK = 0), with bonding.
  * The Peak Pro needs an encrypted link before Lorax works (PuffcoBLE's "bonding trigger" read makes the OS pair).

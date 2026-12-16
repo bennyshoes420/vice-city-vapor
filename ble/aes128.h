@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 #ifndef PUFFCO_AES128_H
 #define PUFFCO_AES128_H
 #include <stdint.h>

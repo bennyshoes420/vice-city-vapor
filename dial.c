@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* dial.c - see dial.h. Everything is drawn in the profile's colour, like the Puffco app: the screen behind the ring is
    that colour, very dark; the ring a darker shade; the heat arc the colour itself, with smoke (fractal noise drifting
    outward) pouring off it, thickest at the arc's head. */

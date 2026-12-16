@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 """art/peak.png + art/peak_light.png -> a C header (argv[1], e.g. build/peak.h): PEAK_RGBA (256 x 256 x 4) and
 PEAK_LIGHT (256 x 256), for dial.c's idle screen."""
 import os, sys

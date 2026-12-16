@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /*
  * hci.c - the HCI host: event queue, commands with retries, L2CAP reassembly / fragmentation with flow control,
  * LE scanning, connecting (with recovery of a link whose Connection Complete was lost), encryption.

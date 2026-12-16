@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 """aio.py <sdk dir> <out dir> <app dir>...: an all-in-one FruitBasket host with apps built in.
 
 Writes <out>/host.c: FruitBasket's own phoned (<sdk>/runtime/host.c, untouched in the checkout) plus bundle_ensure(),

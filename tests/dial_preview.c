@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 /* dial_preview.c - the heat screen on a PC, for a preview video: raw RGBA frames (build/dial-frames.raw, 256 x 256,
    30 fps) and a line per frame (build/dial-frames.txt: mode, shown temperature, seconds left, profile number).
    A red profile goes offline -> idle -> heats -> runs -> done, then a purple one heats, as app.c would drive it. */

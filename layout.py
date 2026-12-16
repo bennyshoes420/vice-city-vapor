@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 bennyshoes420 (Vice City Vapor: https://github.com/bennyshoes420/vice-city-vapor)
 """Puffco: control a Puffco Peak Pro from GTA VI's phone (FruitBasket app), laid out like the Puffco app.
 Tabs: Home, Profiles, Lighting, Metrics; and a Color page (a profile's or the lantern's colour, from a row).
 

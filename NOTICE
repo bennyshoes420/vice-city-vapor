@@ -1,0 +1,12 @@
+Vice City Vapor (formerly puffco-ps5)
+Copyright (C) 2026 bennyshoes420 - https://github.com/bennyshoes420/vice-city-vapor
+
+Written by bennyshoes420: the PS5 Bluetooth stack (ble/: raw HCI over USB, L2CAP, GATT, SMP pairing), the Lorax
+protocol client (lorax/), the Bluetooth simulator and tests (tests/), the app and its screens (app.c, layout.py,
+dial.c, art/) and the all-in-one build (aio/).
+
+Licensed under the GNU General Public License v3.0 or later (see LICENSE). Under section 7(b) of that license, any
+copy or modified version must keep this notice and the copyright lines at the top of each source file, and must
+credit "Vice City Vapor by bennyshoes420" with a link to the repository above in its README or credits.
+
+Built with FruitBasket and its SDK by hadobedo / Nicks_Works (GPLv3): https://github.com/hadobedo/FruitBasket
