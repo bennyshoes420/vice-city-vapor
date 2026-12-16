@@ -4,6 +4,10 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 
 ## v1.0.2 (unreleased)
 
+### Vice City Vapor
+- The app is called **Vice City Vapor** on the phone (its home icon, title and About). Its id stays `puffco`, so
+  settings, the pairing and store installs carry over.
+
 ### Laid out like the Puffco app
 - Tabs are now **Home, Profiles, Lighting, Metrics** (was Puffco, Device, Profiles, Settings), plus a **Color** page.
 - **Home:** the Peak Pro, lit in the heat profile's colour while idle; its name and a state pill (READY TO RIP...);
