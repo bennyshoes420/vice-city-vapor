@@ -2,6 +2,19 @@
 
 Versions follow the repo's commits: one squashed commit per release (2nd commit = v1.0.2).
 
+## v1.0.3 (2026-12-16)
+
+In the FruitBasket store. One download: `install-vice-city-vapor.elf`, built with the FruitBasket 0.3.1 SDK, runs on
+FruitBasket's own phone host. The all-in-one ELF bundled its own copy of that host, which clashed with FruitBasket as
+soon as FruitBasket updated (issue #3), so it is retired.
+
+### Fixes
+- Profiles no longer stay on "Reading...": on the slower Bluetooth link a status poll could take over a second, and the
+  next poll then always went first. Each poll is now followed by one profile read, and a failed read is tried again.
+- Pressing Pair new Puffco (or Connect) again while one is running no longer queues a second pairing that broke the
+  link just made.
+- Pair new Puffco waits a few seconds for a Puffco that shows pairing mode before trying one that doesn't.
+
 ## v1.0.2 (2026-12-16)
 
 One download: `Vice-City-Vapor-AIO.elf`. The FruitBasket add-on (`install-vice-city-vapor.elf`) isn't part of this

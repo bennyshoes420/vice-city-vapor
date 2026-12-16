@@ -382,10 +382,18 @@ static void tick(void) {
     if (D.scanning && vclock >= D.adv_next && sim.in_range && !D.connected) {
         /* an advertisement with the name and, in the same report for brevity, the Lorax service UUID */
         uint8_t e[64] = { 0x3E, 0, 0x02, 1, 0x04, 1 }; memcpy(e + 6, DEV_ADDR, 6);
-        uint8_t ad[31]; int k = 0;
+        uint8_t ad[48]; int k = 0;
         const char *nm = sim.adv_name ? sim.adv_name : "Peak Pro"; int nl = (int)strlen(nm); if (nl > 11) nl = 11;
-        ad[k++] = (uint8_t)(nl + 1); ad[k++] = 0x09; memcpy(ad + k, nm, nl); k += nl;
-        if (!sim.adv_no_uuid) { ad[k++] = 17; ad[k++] = 0x07; uuid_le(SVC, ad + k); k += 16; }
+        static int alt;
+        if (!sim.adv_no_uuid && (alt++ & 1)) {
+            /* every other report, a scan response with Puffco's manufacturer data: 02 02 .. in pairing mode (an unpaired
+               sim device is held there), 02 01 .. otherwise */
+            uint8_t m[] = { 6, 0xFF, 0x03, 0x0C, 0x02, (uint8_t)(sim.dev_bonded ? 0x01 : 0x02), 0x4E }; memcpy(ad, m, 7); k = 7;
+            e[4] = 0x04;
+        } else {
+            ad[k++] = (uint8_t)(nl + 1); ad[k++] = 0x09; memcpy(ad + k, nm, nl); k += nl;
+            if (!sim.adv_no_uuid) { ad[k++] = 17; ad[k++] = 0x07; uuid_le(SVC, ad + k); k += 16; }
+        }
         if (sim.puffco_oui) { DEV_ADDR[5] = 0x84; DEV_ADDR[4] = 0x2E; DEV_ADDR[3] = 0x14; }
         else { DEV_ADDR[5] = 0xC6; DEV_ADDR[4] = 0x55; DEV_ADDR[3] = 0x44; }
         memcpy(e + 6, DEV_ADDR, 6);

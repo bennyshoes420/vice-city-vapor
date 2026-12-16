@@ -160,6 +160,17 @@ int pl_connect(puffco_link_t *L) {
     status(L, "Scanning... wake your Puffco");
     cand_t c[CAND_MAX];
     int nc = scan(L, c);
+    /* Pair new Puffco: give the Puffco a few seconds to show its pairing mode (button held till blue) before trying one
+       that doesn't (a Puffco not in pairing mode costs ~20 s of failed pairing) */
+    for (int t = 0; L->allow_new && nc && t < 3; t++) {
+        bool any = false;
+        for (int k = 0; k < nc; k++) any |= c[k].pairing;
+        if (any) break;
+        LOG("no Puffco in pairing mode yet: looking again\n");
+        status(L, "Hold the Puffco's button till it pulses blue...");
+        int n2 = scan(L, c);
+        if (n2) nc = n2;
+    }
     if (!nc) return PL_E_NOTFOUND;
     puffco_bond_t nb[CAND_MAX];
     int known[CAND_MAX];                                                 /* 2 paired before, 1 new, 0 turned us away */
