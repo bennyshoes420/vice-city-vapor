@@ -32,6 +32,8 @@ typedef struct {
 #define PL_KNOWN 4
     puffco_bond_t known[PL_KNOWN];
     bool          bond_changed;
+    int           key_fails;      /* stored key failed this many times in a row on key_fail_addr: at 2, pair fresh */
+    uint8_t       key_fail_addr[6];
     char          name[48], fw[32];
     pl_status_cb  status; void *user;
 } puffco_link_t;

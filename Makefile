@@ -41,5 +41,6 @@ AIO_CC = $(CC) $(AIO_CFLAGS) -DPHONED_VERSION='"'$$(cat $(SDKD)/build/phoned.ver
 aio: $(B)/$(APP).elf $(B)/app.json
 	$(MAKE) -C $(SDKD) build/phoned.elf
 	python3 aio/aio.py $(SDKD) $(B)/aio .
-	$(AIO_CC) -DFB_NO_STORE -DAIO_NAME='"$(AIO_NAME)"' -o $(B)/Vice-City-Vapor-AIO.elf $(B)/aio/host.c -lkernel_sys -lpthread
+	$(AIO_CC) -DFB_NO_STORE -DAIO_NAME='"$(AIO_NAME) '"$$(sed -n "s/^VERSION = '\(.*\)'/\1/p" layout.py)"'"' \
+	  -DAIO_BUILT='" (built '"$$(cat $(B)/built.txt)"')"' -o $(B)/Vice-City-Vapor-AIO.elf $(B)/aio/host.c -lkernel_sys -lpthread
 	@ls -l $(B)/Vice-City-Vapor-AIO.elf

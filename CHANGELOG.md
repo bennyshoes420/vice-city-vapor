@@ -70,6 +70,12 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   "Couldn't connect to the Puffco".
 - Pairing now trades identities both ways, like a phone does: we send ours and take the Puffco's. Untested guess
   for the Peak Pro staying in its blue pairing pulse after connecting.
+- With several Puffcos around, the scan no longer grabs the first one it hears: it listens 2 s more, tries one paired
+  before first, then the strongest signal, and moves on to the next if one turns it away (not in pairing mode).
+- A saved key that fails twice in a row is set aside and the Puffco is paired fresh (the old key stays saved until the
+  new pairing works), so a Puffco that dropped its pairing no longer loops on "Couldn't connect to the Puffco".
+- The version and build time show when the payload starts: on the PS5's "is ready" popup, printed to the payload
+  loader's output, at the top of phoned.log, puffco.log and bt.log.
 
 ## v1.0.1 (2026-12-15)
 - First working release: pair a Peak Pro over the PS5's own Bluetooth, start / boost / stop heat cycles, battery,

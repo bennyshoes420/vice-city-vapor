@@ -16,6 +16,7 @@
 #include <errno.h>
 #include "phone.h"
 #include "app_gen.h"      // EV_PUFFCO_* (from the cells in layout.py)
+#include "vcv_built.h"     // VCV_VERSION, VCV_BUILT (layout.py writes it): the logs say which build runs
 #include "puffco_link.h"
 #include "dial.h"         // Home's picture: the Peak Pro, or the heat screen (the live picture, PIC_DIAL)
 #include <math.h>
@@ -206,7 +207,7 @@ static void *ble_thread(void *arg) {
     L.status = on_status;
     if (freopen("/data/fruitbasket/apps/puffco/bt.log", "a", stderr)) {   // the Bluetooth steps, for diagnosis
         setvbuf(stderr, NULL, _IOLBF, 0);
-        fprintf(stderr, "---- Puffco 1.0.2 Bluetooth log\n");
+        fprintf(stderr, "---- Vice City Vapor " VCV_VERSION " Bluetooth log (built " VCV_BUILT ")\n");
     }
     puffco_yield = cmd_waiting;
     load_bond();
@@ -820,7 +821,7 @@ void app_init(void) {
     pthread_t t;
     if (pthread_create(&t, NULL, ble_thread, NULL) != 0) { phone_text(3, "Couldn't start the Bluetooth thread"); return; }
     pthread_detach(t);
-    phone_log("puffco app started");
+    phone_log("Vice City Vapor " VCV_VERSION " started (built " VCV_BUILT ")");
 }
 
 void app_tick(double now) {

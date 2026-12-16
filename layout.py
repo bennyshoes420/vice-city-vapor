@@ -51,6 +51,11 @@ look.icon = icon
 import datetime
 VERSION = '1.0.2'
 BUILT = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')   # About shows it: which build is loaded
+import os, sys
+if len(sys.argv) > 1:                                    # the build dir: the same time for app.c's logs and the AIO popups
+    os.makedirs(sys.argv[1], exist_ok=True)
+    open(os.path.join(sys.argv[1], 'built.txt'), 'w').write(BUILT)
+    open(os.path.join(sys.argv[1], 'vcv_built.h'), 'w').write('#define VCV_VERSION "%s"\n#define VCV_BUILT "%s"\n' % (VERSION, BUILT))
 app = App(name='Vice City Vapor', slug='puffco', glyph='APP_ICON_AI_ASSISTANT_SMALL', version=VERSION,
           icon=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.png'), author='bennyshoes420',
           description="Control a Puffco Peak Pro over the PS5's own Bluetooth",

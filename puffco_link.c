@@ -75,19 +75,27 @@ static void note_seen(seen_t *t, int *n, const ble_adv_report_t *r) {
 }
 int pl_last_scan_devices;
 
-static bool scan(puffco_link_t *L, bdaddr_t *a, uint8_t *t) {
+/* every Puffco one scan heard: it listens 2 s more after the first, so with several Puffcos around each gets a turn */
+#define CAND_MAX 4
+typedef struct { bdaddr_t a; uint8_t type; int8_t rssi; } cand_t;
+static int scan(puffco_link_t *L, cand_t *c) {
     ble_adv_report_t r[BLE_MAX_ADV_REPORTS];
     if (ble_scan_start(&L->hci, BLE_SCAN_ACTIVE, 0x0060, 0x0030) < 0) return false;
-    bool found = false;
+    int nc = 0;
     static seen_t seen[SEEN_MAX]; int nseen = 0, reports = 0;
-    for (uint64_t end = hci_clock_ms() + 15000; !found && hci_clock_ms() < end; ) {
+    for (uint64_t end = hci_clock_ms() + 15000; hci_clock_ms() < end; ) {
         int n = ble_scan_get_reports(&L->hci, r, BLE_MAX_ADV_REPORTS, 500);
         reports += n > 0 ? n : 0;
         for (int i = 0; i < n; i++) note_seen(seen, &nseen, &r[i]);
-        for (int i = 0; i < n && !found; i++)
+        for (int i = 0; i < n; i++)
             if (looks_like_puffco(&r[i])) {
-                *a = r[i].addr; *t = r[i].addr_type; found = true;
+                int k = 0;
+                while (k < nc && memcmp(c[k].a.addr, r[i].addr.addr, 6)) k++;
+                if (k < nc) { if (r[i].rssi > c[k].rssi) c[k].rssi = r[i].rssi; continue; }
+                if (nc == CAND_MAX) continue;
+                c[nc].a = r[i].addr; c[nc].type = r[i].addr_type; c[nc].rssi = r[i].rssi; nc++;
                 LOG("found %s (rssi %d)\n", r[i].has_name ? r[i].name : "a Lorax device", r[i].rssi);
+                if (nc == 1 && end > hci_clock_ms() + 2000) end = hci_clock_ms() + 2000;   /* any others: 2 s more */
             }
     }
     ble_scan_stop(&L->hci);
@@ -99,7 +107,7 @@ static bool scan(puffco_link_t *L, bdaddr_t *a, uint8_t *t) {
             seen[i].has_company ? "0x" : "-", seen[i].has_company ? seen[i].company : 0);
     }
     pl_last_scan_devices = nseen;
-    return found;
+    return nc;
 }
 
 static void other_pdu(uint16_t cid, const uint8_t *d, uint16_t len, void *user) { gatt_on_pdu(user, cid, d, len); }
@@ -115,6 +123,8 @@ static int fail(puffco_link_t *L, int e) {
     return e;
 }
 
+static int connect_to(puffco_link_t *L, puffco_bond_t nb);
+
 int pl_connect(puffco_link_t *L) {
     L->linked = false; L->bond_changed = false;
     if (!L->hci_ok) {
@@ -122,28 +132,61 @@ int pl_connect(puffco_link_t *L) {
         if (hci_init(&L->hci) < 0) return PL_E_NOBT;
         L->hci_ok = true;
     }
-    puffco_bond_t nb = L->bond;                                          /* committed only once unlocked */
-    if (!nb.valid) {
-        status(L, "Scanning... wake your Puffco");
-        memset(&nb, 0, sizeof nb);
-        if (!scan(L, &nb.addr, &nb.addr_type)) return PL_E_NOTFOUND;
-        nb.valid = true;
+    if (L->bond.valid) return connect_to(L, L->bond);
+    status(L, "Scanning... wake your Puffco");
+    cand_t c[CAND_MAX];
+    int nc = scan(L, c);
+    if (!nc) return PL_E_NOTFOUND;
+    puffco_bond_t nb[CAND_MAX];
+    int known[CAND_MAX];
+    for (int k = 0; k < nc; k++) {
+        memset(&nb[k], 0, sizeof nb[k]);
+        nb[k].valid = true; nb[k].addr = c[k].a; nb[k].addr_type = c[k].type; known[k] = 0;
         for (int i = 0; i < PL_KNOWN; i++)                               /* paired before: its keys and handles */
-            if (L->known[i].valid && !memcmp(L->known[i].addr.addr, nb.addr.addr, 6)) {
-                uint8_t t = nb.addr_type; nb = L->known[i]; nb.addr_type = t;
-                LOG("paired before: using its stored key\n"); break;
+            if (L->known[i].valid && !memcmp(L->known[i].addr.addr, c[k].a.addr, 6)) {
+                nb[k] = L->known[i]; nb[k].addr_type = c[k].type; known[k] = 1; break;
             }
     }
+    /* the order to try them: one paired before first (no pairing mode needed), then the strongest signal */
+    int order[CAND_MAX];
+    for (int k = 0; k < nc; k++) order[k] = k;
+    for (int i = 1; i < nc; i++)
+        for (int j = i; j > 0; j--) {
+            int a = order[j - 1], b = order[j];
+            if (known[b] > known[a] || (known[b] == known[a] && c[b].rssi > c[a].rssi)) { order[j - 1] = b; order[j] = a; }
+            else break;
+        }
+    int r = PL_E_NOTFOUND;
+    for (int i = 0; i < nc; i++) {
+        const uint8_t *b = c[order[i]].a.addr;
+        if (nc > 1) LOG("trying %02X:%02X:%02X:%02X:%02X:%02X (%d of %d%s)\n", b[5], b[4], b[3], b[2], b[1], b[0], i + 1, nc,
+                        known[order[i]] ? ", paired before" : "");
+        if (known[order[i]]) LOG("paired before: using its stored key\n");
+        r = connect_to(L, nb[order[i]]);
+        /* the next one only when this one turned us away (not in pairing mode, say); a lost link is just retried */
+        if (r == PL_OK || (r != PL_E_NEEDS_PAIRING && r != PL_E_AUTH)) break;
+        if (i + 1 < nc) LOG("that one refused: trying the next Puffco\n");
+    }
+    return r;
+}
+
+static int connect_to(puffco_link_t *L, puffco_bond_t nb) {               /* committed to L->bond only once unlocked */
     status(L, "Connecting...");
     if (ble_connect(&L->hci, &nb.addr, nb.addr_type, &L->conn, 8000) < 0) return PL_E_CONNECT;
     gatt_init(&L->gatt, &L->hci, &L->conn);
 
     bool secure = false, paired_now = false;
+    if (memcmp(L->key_fail_addr, nb.addr.addr, 6)) { memcpy(L->key_fail_addr, nb.addr.addr, 6); L->key_fails = 0; }
+    if (nb.keys.have_ltk && L->key_fails >= 2) {   /* its stored key failed twice: it may have dropped it, pair fresh
+                                                      (the old key stays saved until the new pairing unlocks) */
+        LOG("the stored key failed %d times: pairing fresh\n", L->key_fails);
+        nb.keys.have_ltk = false; L->key_fails = 0;
+    }
     if (nb.keys.have_ltk) {
         status(L, "Securing the link...");
         int r = ble_encrypt(&L->hci, &L->conn, nb.keys.ltk, nb.keys.ediv, nb.keys.rand, 4000);
         if (r >= 0) secure = true;                                       /* (1: its event was lost; Lorax will tell) */
-        else if (!ble_link_up(&L->hci, &L->conn)) return fail(L, PL_E_CONNECT);
+        else if (++L->key_fails, !ble_link_up(&L->hci, &L->conn)) return fail(L, PL_E_CONNECT);
         else if (r != -0x05 && r != -0x06 && r != -ETIMEDOUT) {          /* 0x02 etc.: the link died under us, the key is fine */
             LOG("securing failed (%d), not a key problem: keeping the key, connecting again\n", r);
             return fail(L, PL_E_CONNECT);
@@ -188,6 +231,7 @@ int pl_connect(puffco_link_t *L) {
 
     if (lorax_read_str(&L->lrx, PATH_DEVICE_NAME, L->name, sizeof L->name) < 0 || !L->name[0]) snprintf(L->name, sizeof L->name, "Puffco");
     if (lorax_read_str(&L->lrx, PATH_FW_VER, L->fw, sizeof L->fw) < 0) L->fw[0] = 0;
+    L->key_fails = 0;
     L->bond_changed = memcmp(&nb, &L->bond, sizeof nb) != 0;
     L->bond = nb;
     L->linked = true;

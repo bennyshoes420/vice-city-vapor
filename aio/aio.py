@@ -81,6 +81,15 @@ POPUPS = ['"FruitBasket: the game crashed last time - restart the PS5 before pla
 for q in POPUPS:
     if q not in src: sys.exit('aio: popup %s not in this host.c (FruitBasket changed?)' % q)
     src = src.replace(q, 'AIO_NAME "%s' % q[len('"FruitBasket'):])
-src = '#ifndef AIO_NAME\n#define AIO_NAME "FruitBasket"\n#endif\n' + src
+# AIO_BUILT (the Makefile's: " (built 2026-12-16 18:37 UTC)", as About shows it): on the "is ready" popups and printed
+# at start, so the PS5 and the payload loader's output show which build is running.
+for q in ['"FruitBasket is ready - open the phone"', '"FruitBasket is ready - launch the game"']:
+    src = src.replace('AIO_NAME "%s' % q[len('"FruitBasket'):], 'AIO_NAME "%s AIO_BUILT' % q[len('"FruitBasket'):])
+anchor = '    log_open(); unlink(PDIR "/stop");\n'
+if anchor not in src: sys.exit('aio: log_open line not in this host.c (FruitBasket changed?)')
+src = src.replace(anchor, '    printf("%s%s\\n", AIO_NAME, AIO_BUILT); fflush(stdout);\n' + anchor
+                  + '    L("---- %s%s", AIO_NAME, AIO_BUILT);\n', 1)
+src = ('#ifndef AIO_NAME\n#define AIO_NAME "FruitBasket"\n#endif\n#ifndef AIO_BUILT\n#define AIO_BUILT ""\n#endif\n'
+       '#include <stdio.h>\n' + src)
 p = os.path.join(out, 'host.c')
 if not os.path.exists(p) or open(p).read() != src: open(p, 'w').write(src)
