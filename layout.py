@@ -48,12 +48,24 @@ def icon(kind):
     return im
 look.icon = icon
 
-app = App(name='Puffco', slug='puffco', glyph='APP_ICON_AI_ASSISTANT_SMALL', version='1.0.2',
+import datetime
+VERSION = '1.0.2'
+BUILT = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')   # About shows it: which build is loaded
+app = App(name='Puffco', slug='puffco', glyph='APP_ICON_AI_ASSISTANT_SMALL', version=VERSION,
           icon=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.png'), author='bennyshoes420',
           description="Control a Puffco Peak Pro over the PS5's own Bluetooth",
-          about=dict(by='bennyshoes420', links=[], note='Bluetooth: PS5 controller 0, Lorax protocol. Made with FruitBasket SDK'),
+          about=dict(by='bennyshoes420', links=[], sections=[('Version', ['Puffco %s' % VERSION, 'Built %s' % BUILT])], note='Bluetooth: PS5 controller 0, Lorax protocol. Made with FruitBasket SDK'),
           parents={'color': UP}, **look.app_args(tabs=len(TABS)))
 look.use(app, dict(TABS, color='Color'), TAB_ICONS)
+# No About button in the nav bar: Up from the top of a page landed on it instead of scrolling back up (PS5 test,
+# 2026-12-16). About is a row at the bottom of Home instead; its page keeps the nav bar's Back.
+_TITLES = dict(TABS, color='Color')
+def nav_items():                       # look.use's nav bar without its About button
+    n = app.current_page
+    out = [label('TXT_Title', _TITLES.get(n, app.about_label if n == ABOUT else app.name), 'WIDGET_HEADER_TEXT', CENTER(), color=look.INK, size=44)]
+    if n == ABOUT: out.append(look.bar_button(app, 'Back', 'Back', [focusable(), selectable(UP)], chevron=True))
+    return out
+app.header_items = nav_items
 # The live page's picture must be the first one (slot 0); 256 x 256, stretched to HERO x HERO.
 TEX_DIAL = app.picture(Image.open(os.path.join(HERE, 'dial.png')).convert('RGBA'), 256, slot='dial')
 HERO = 600
@@ -176,8 +188,13 @@ def home():
                                action('ROW_Disc', 'Disconnect', 'PUFFCO_DISCONNECT', ON, h=h),
                                action('ROW_Forget', 'Forget this Puffco', 'PUFFCO_FORGET', None, color=look.RED, h=h),
                                action('ROW_Off', 'Power off the Puffco', 'PUFFCO_POWEROFF', ON, color=look.RED, sep=False, h=h)])
+    about = look.group('About', [panel('ROW_About', [rect('RECT_Cell', color=look.CELL, lp=FILL()),
+                                                     rect('RECT_Hilite', color=look.HILITE, lp=FILL(), binding=focus_binding()),
+                                                     label('TXT_About', 'About Puffco ' + VERSION, 'WIDGET_SUBHEADER_TEXT',
+                                                           LP(ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(15), 0, 0, 0)), color=look.LINK, size=pt(17))],
+                                       LP(h=h), page_link(ABOUT, 0))])
     return stack('STACK_Home', [hero, name, pill, prof, tiles, dabs, section('SEC_Heat', 'HEAT'), heat,
-                                section('SEC_Conn', 'CONNECTION'), conn], LP(), padding=0)
+                                section('SEC_Conn', 'CONNECTION'), conn, panel('PAN_AboutGap', [], LP(h=pt(16))), about], LP(), padding=0)
 
 
 PLAIN_TEXTS = (0, 1, 4, 5)   # Profiles' plain rows (lists off): page texts, not TEXT(2) / TEXT(3) (always the name and status)
