@@ -118,6 +118,9 @@ int  lorax_write_at(lorax_t *lrx, const char *path, uint16_t off, const uint8_t 
 
 /* the device */
 int  puffco_read_state(lorax_t *lrx, puffco_state_t *st, bool full);   /* full: everything; else the fast-changing part */
+/* puffco_read_state asks this between reads (NULL: never): nonzero stops the read there, st->ok has what came, and it
+   returns -EINTR (the app: a button press is waiting, so its command goes first) */
+extern int (*puffco_yield)(void);
 int  puffco_mode(lorax_t *lrx, uint8_t mc);                           /* boost isn't resent (it would boost twice) */
 int  puffco_set_profile(lorax_t *lrx, int index);
 int  puffco_set_stealth(lorax_t *lrx, bool on);

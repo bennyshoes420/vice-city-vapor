@@ -63,6 +63,9 @@ static int pop_cmd(void) {
     pthread_mutex_unlock(&g_mx);
     return c;
 }
+static int cmd_waiting(void) {                    // puffco_yield: a press is queued, so the poll stops for it
+    pthread_mutex_lock(&g_mx); int w = g_qh != g_qt; pthread_mutex_unlock(&g_mx); return w;
+}
 static void set_status(const char *s) { phone_log("%s", s); EDIT(snprintf(g_snap.status, sizeof g_snap.status, "%s", s)); }
 static void on_status(const char *m, void *u) { (void)u; phone_log("%s", m); EDIT(snprintf(g_snap.status, sizeof g_snap.status, "%s", m); g_snap.link = L_BUSY); }
 
@@ -186,6 +189,7 @@ static void *ble_thread(void *arg) {
         setvbuf(stderr, NULL, _IOLBF, 0);
         fprintf(stderr, "---- Puffco 1.0.2 Bluetooth log\n");
     }
+    puffco_yield = cmd_waiting;
     load_bond();
     if (L.bond.valid) retry_at = phone_now();                       // reconnect to the paired Puffco on start
     else set_status("Not paired. Press Scan & connect");
@@ -246,8 +250,9 @@ static void *ble_thread(void *arg) {
             if (pl_up(&L) && now >= next_fast) {
                 puffco_state_t s; memset(&s, 0, sizeof s);
                 bool full = now >= next_full;
-                puffco_read_state(&L.lrx, &s, full);
+                int r = puffco_read_state(&L.lrx, &s, full);
                 if (s.ok) publish(&s);
+                if (r == -EINTR) continue;                          // a press is waiting: its command first, the poll after
                 next_fast = now + (g_shown ? 1.0 : 5.0);
                 if (full) next_full = now + (g_shown ? 10.0 : 30.0);
             }
@@ -849,10 +854,17 @@ static int event_page(int ev) {                    // the page an app event's bu
 // list row, Stop and Disconnect came as Start + the real event, so the Puffco heated while moving through the menus).
 // Another event within START_HOLD_S means the Start was that echo: it is dropped (not LOOK_NOP: Home's first focus,
 // the heat screen, now does nothing, so that is the echo a real Start comes with).
+// A press shows on the phone at once ("Stopping..."): the Puffco's answer can take a moment over Bluetooth
+static void pending(int c) {
+    const char *t = c == C_START ? "Starting..." : c == C_BOOST ? "Boosting..." : c == C_STOP ? "Stopping..."
+                  : c == C_CONNECT ? "Connecting..." : c == C_DISCONNECT ? "Disconnecting..." : c >= C_PROF0 && c <= C_PROF3 ? "Selecting the profile..."
+                  : c == C_STEALTH ? "Stealth..." : c == C_LANTERN ? "Lantern..." : NULL;
+    if (t) set_status(t);
+}
 #define START_HOLD_S 0.35
 static double g_start_at;
 static void start_tick(double now) {
-    if (g_start_at && now - g_start_at >= START_HOLD_S) { g_start_at = 0; phone_log("Start -> cmd %d", C_START); push_cmd(C_START); }
+    if (g_start_at && now - g_start_at >= START_HOLD_S) { g_start_at = 0; phone_log("Start -> cmd %d", C_START); push_cmd(C_START); pending(C_START); }
 }
 void app_event(int ev) {
     if (ev == EV_PUFFCO_START) { if (g_page == PG_HOME) g_start_at = phone_now(); else phone_log("Start ignored: not on Home (page %d)", g_page); return; }
@@ -898,5 +910,5 @@ void app_event(int ev) {
           : ev == EV_PUFFCO_POWEROFF ? C_POWEROFF
           : ev == EV_PUFFCO_PROF0 ? C_PROF0 : ev == EV_PUFFCO_PROF1 ? C_PROF1 : ev == EV_PUFFCO_PROF2 ? C_PROF2
           : ev == EV_PUFFCO_PROF3 ? C_PROF3 : C_NONE;
-    if (c != C_NONE) { phone_log("event %d -> cmd %d", ev, c); push_cmd(c); }
+    if (c != C_NONE) { phone_log("event %d -> cmd %d", ev, c); push_cmd(c); pending(c); }
 }

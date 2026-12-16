@@ -314,9 +314,11 @@ static int read_color(lorax_t *l, uint8_t rgb[3]) {
     return 0;
 }
 
+int (*puffco_yield)(void);
 int puffco_read_state(lorax_t *l, puffco_state_t *s, bool full) {
     unsigned ok = 0; int last = 0;
-#define TRY(bit, call) do { int _r = (call); if (_r == 0) ok |= (bit); else { last = _r; if (_r == -ENOTCONN) return _r; } } while (0)
+#define TRY(bit, call) do { if (puffco_yield && puffco_yield()) { s->ok = ok; return -EINTR; } \
+                            int _r = (call); if (_r == 0) ok |= (bit); else { last = _r; if (_r == -ENOTCONN) return _r; } } while (0)
     TRY(PF_STATE, lorax_read_u8(l, PATH_STATE, &s->state));
     TRY(PF_TEMP, lorax_read_f32(l, PATH_HEATER_TEMP, &s->temp_c));
     if (full || s->state == PUFFCO_ST_PREHEAT || s->state == PUFFCO_ST_ACTIVE)
@@ -336,6 +338,7 @@ int puffco_read_state(lorax_t *l, puffco_state_t *s, bool full) {
         TRY(PF_COLOR, read_color(l, s->color));
         TRY(PF_DABS_LEFT, lorax_read_f32(l, PATH_DABS_LEFT, &s->dabs_left));
         TRY(PF_DPD, lorax_read_f32(l, PATH_DABS_PER_DAY, &s->dabs_per_day));
+        if (puffco_yield && puffco_yield()) { s->ok = ok; return -EINTR; }
         { uint8_t c[8]; uint16_t n = 0; int r = lorax_read(l, PATH_LANTERN_COLOR, c, 8, &n);
           if (r == 0 && n >= 5) { memcpy(s->lantern, c, 3); s->lantern_anim = c[4]; ok |= PF_LANTERN; } else if (r == -ENOTCONN) return r; }
         uint8_t b[4]; uint16_t n = 0;

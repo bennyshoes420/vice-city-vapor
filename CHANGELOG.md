@@ -27,6 +27,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   stays for people who use FruitBasket.
 
 ### Fixes and other changes
+- Buttons answer faster: a press stops the Bluetooth status poll so its command goes first (presses waited up to 12 s
+  behind a full read), and the phone shows it at once (Starting..., Stopping..., Selecting the profile...).
 - The Puffco no longer heats by itself while you move through the menus: the game sent Home's Start along with other
   presses (list rows, Stop, Disconnect). Start now waits a moment and is dropped when another press comes with it, and
   only counts on Home.
