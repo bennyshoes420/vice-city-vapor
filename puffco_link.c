@@ -4,6 +4,7 @@
 #include <string.h>
 #include <strings.h>
 #include <errno.h>
+#include <unistd.h>
 
 #define LOG(...) fprintf(stderr, "[link] " __VA_ARGS__)
 
@@ -135,6 +136,19 @@ static int fail(puffco_link_t *L, int e) {
 
 static int connect_to(puffco_link_t *L, puffco_bond_t nb);
 
+/* A link that drops while it is being set up (0x3e "failed to be established", or gone before encryption starts with
+   0x02 "unknown connection") is the radio, not the Puffco: connect again at once rather than report a failure. */
+static int connect_retry(puffco_link_t *L, puffco_bond_t nb) {
+    int r = PL_E_CONNECT;
+    for (int t = 0; t < 3; t++) {
+        L->made_link = false;
+        r = connect_to(L, nb);
+        if (r != PL_E_CONNECT || !L->made_link) break;
+        if (t < 2) { LOG("the link dropped while it was being set up: connecting again\n"); usleep(300 * 1000); }
+    }
+    return r;
+}
+
 int pl_connect(puffco_link_t *L) {
     L->linked = false; L->bond_changed = false;
     if (!L->hci_ok) {
@@ -142,7 +156,7 @@ int pl_connect(puffco_link_t *L) {
         if (hci_init(&L->hci) < 0) return PL_E_NOBT;
         L->hci_ok = true;
     }
-    if (L->bond.valid && !L->allow_new) return connect_to(L, L->bond);
+    if (L->bond.valid && !L->allow_new) return connect_retry(L, L->bond);
     status(L, "Scanning... wake your Puffco");
     cand_t c[CAND_MAX];
     int nc = scan(L, c);
@@ -192,7 +206,7 @@ int pl_connect(puffco_link_t *L) {
                         known[order[i]] == 2 ? ", paired before" : known[order[i]] == 0 ? ", turned us away before" : "",
                         c[order[i]].pairing ? ", in pairing mode" : "");
         if (known[order[i]] == 2) LOG("paired before: using its stored key\n");
-        r = connect_to(L, nb[order[i]]);
+        r = connect_retry(L, nb[order[i]]);
         int at = -1;
         for (int j = 0; j < L->nrefused; j++) if (!memcmp(L->refused[j], b, 6)) at = j;
         if (r == PL_OK && at >= 0) { L->nrefused--; memcpy(L->refused[at], L->refused[L->nrefused], 6); }   /* paired now */
@@ -210,6 +224,7 @@ int pl_connect(puffco_link_t *L) {
 static int connect_to(puffco_link_t *L, puffco_bond_t nb) {               /* committed to L->bond only once unlocked */
     status(L, "Connecting...");
     if (ble_connect(&L->hci, &nb.addr, nb.addr_type, &L->conn, 8000) < 0) return PL_E_CONNECT;
+    L->made_link = true;
     gatt_init(&L->gatt, &L->hci, &L->conn);
 
     bool secure = false, paired_now = false;
@@ -223,12 +238,12 @@ static int connect_to(puffco_link_t *L, puffco_bond_t nb) {               /* com
         status(L, "Securing the link...");
         int r = ble_encrypt(&L->hci, &L->conn, nb.keys.ltk, nb.keys.ediv, nb.keys.rand, 4000);
         if (r >= 0) secure = true;                                       /* (1: its event was lost; Lorax will tell) */
-        else if (++L->key_fails, !ble_link_up(&L->hci, &L->conn)) return fail(L, PL_E_CONNECT);
-        else if (r != -0x05 && r != -0x06 && r != -ETIMEDOUT) {          /* 0x02 etc.: the link died under us, the key is fine */
+        else if (!ble_link_up(&L->hci, &L->conn) || (r != -0x05 && r != -0x06 && r != -ETIMEDOUT)) {
+            /* 0x02 etc.: the link died under us, the key is fine (and this doesn't count against it) */
             LOG("securing failed (%d), not a key problem: keeping the key, connecting again\n", r);
             return fail(L, PL_E_CONNECT);
         }
-        else { LOG("the stored key was refused (%d): pairing again\n", r); nb.keys.have_ltk = false; }
+        else { L->key_fails++; LOG("the stored key was refused (%d): pairing again\n", r); nb.keys.have_ltk = false; }
     }
     for (int round = 0; round < 2; round++) {
         if (!secure) {
