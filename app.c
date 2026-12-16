@@ -66,6 +66,14 @@ static int pop_cmd(void) {
     pthread_mutex_unlock(&g_mx);
     return c;
 }
+static void drop_queued_connects(void) {          // Connect / Pair new Puffco pressed again while one was running
+    pthread_mutex_lock(&g_mx);
+    int q[QLEN], n = 0, dropped = 0;
+    for (int i = g_qh; i != g_qt; i = (i + 1) % QLEN) { int c = g_q[i]; if (c == C_CONNECT || c == C_PAIR) dropped++; else q[n++] = c; }
+    g_qh = g_qt = 0; for (int i = 0; i < n; i++) g_q[g_qt++] = q[i];
+    pthread_mutex_unlock(&g_mx);
+    if (dropped) phone_log("ignored %d Connect / Pair press(es) made while connecting", dropped);
+}
 static int cmd_waiting(void) {                    // puffco_yield: a press is queued, so the poll stops for it
     pthread_mutex_lock(&g_mx); int w = g_qh != g_qt; pthread_mutex_unlock(&g_mx); return w;
 }
@@ -233,6 +241,8 @@ static void *ble_thread(void *arg) {
     double retry_at = 0, next_fast = 0, next_full = 0;
     int quick_tries = 0;                                            // fast reconnects left after a drop
     unsigned prof_todo = 0;                                         // slots still to read (bit i)
+    int prof_tries[PUFFCO_PROFILES] = { 0 };                        // failed reads in a row, per slot
+    bool prof_turn = false;                                         // one profile read after each poll, however long it took
     bool was_up = false, powered_off = false;
     L.status = on_status;
     if (freopen("/data/fruitbasket/apps/puffco/bt.log", "a", stderr)) {   // the Bluetooth steps, for diagnosis
@@ -295,11 +305,12 @@ static void *ble_thread(void *arg) {
                 if (c == C_PAIR) set_status("Looking for a Puffco in pairing mode...");
                 int r = pl_connect(&L);
                 L.allow_new = false;
+                drop_queued_connects();
                 if (r == PL_OK) {
                     quick_tries = 0;
                     if (L.bond_changed) save_bond();
                     publish_devices(true);
-                    was_up = true; next_fast = next_full = 0; prof_todo = (1u << PUFFCO_PROFILES) - 1;
+                    was_up = true; next_fast = next_full = 0; prof_todo = (1u << PUFFCO_PROFILES) - 1; memset(prof_tries, 0, sizeof prof_tries);
                     EDIT(snprintf(g_snap.name, sizeof g_snap.name, "%s", L.name); g_snap.link = L_ONLINE; g_snap.st.ok = 0;
                          g_snap.active_t0 = 0);
                     set_status("Connected");
@@ -327,11 +338,20 @@ static void *ble_thread(void *arg) {
                 next_fast = 0;
                 if ((c >= C_PROF0 && c <= C_PROF3) || c == C_SAVE) next_full = 0;
             }
-            if (pl_up(&L) && prof_todo && now < next_fast) {        // the saved profiles, one per pass, between polls
+            if (pl_up(&L) && prof_todo && (now < next_fast || prof_turn)) {
+                prof_turn = false;                                  // the saved profiles, one per pass, between polls
                 int i = __builtin_ctz(prof_todo); puffco_profile_t q;
                 int r = puffco_read_profile(&L.lrx, i, &q);
+                note_result(q.ok ? 0 : r);
                 if (r == 0) EDIT(g_snap.prof[i] = q);
-                if (r != -ENOTCONN) prof_todo &= ~(1u << i);
+                if (r == 0 && q.ok != (HP_NAME | HP_TEMP | HP_TIME | HP_VAPOR | HP_COLOR)) fprintf(stderr, "[app] profile %d: read only part of it (0x%x)\n", i + 1, q.ok);
+                if (r == 0 || r == -ENOTCONN) prof_tries[i] = 0;
+                if (r == 0) prof_todo &= ~(1u << i);
+                else if (r != -ENOTCONN) {                          // a timeout most likely: again later, a few times
+                    fprintf(stderr, "[app] profile %d: read failed (%d), try %d\n", i + 1, r, prof_tries[i] + 1);
+                    if (++prof_tries[i] >= 5) { prof_todo &= ~(1u << i); prof_tries[i] = 0; }
+                    next_fast = 0;                                  // a poll first, then the next try
+                }
             }
             if (pl_up(&L) && now >= next_fast) {
                 puffco_state_t s; memset(&s, 0, sizeof s);
@@ -340,8 +360,10 @@ static void *ble_thread(void *arg) {
                 if (s.ok) publish(&s);
                 note_result(s.ok && r == -ETIMEDOUT ? 0 : r);       // (some answers came: it's alive)
                 if (r == -EINTR) continue;                          // a press is waiting: its command first, the poll after
-                next_fast = now + (g_shown ? 1.0 : 5.0);
-                if (full) next_full = now + (g_shown ? 10.0 : 30.0);
+                double end = phone_now();                           // (a poll can take over a second on a slow link)
+                next_fast = end + (g_shown ? 1.0 : 5.0);
+                if (full) next_full = end + (g_shown ? 10.0 : 30.0);
+                prof_turn = true;
             }
         }
         usleep(50 * 1000);

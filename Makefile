@@ -23,11 +23,11 @@ dial-preview: $(B)/peak.h
 	mkdir -p build
 	cc -std=gnu11 -O2 -Wall -I. -I$(B) -o build/dial-preview tests/dial_preview.c dial.c -lm
 .PHONY: bt-test dial-preview aio vcv
-# the release's two ELFs under the project's name: build/install-vice-city-vapor.elf (the FruitBasket add-on: the
-# SDK names it install-<slug>.elf, and the slug stays puffco) and build/Vice-City-Vapor-AIO.elf
-vcv: release aio
+# the release: build/install-vice-city-vapor.elf, the FruitBasket store installer (the SDK names it install-<slug>.elf,
+# and the slug stays puffco)
+vcv: release
 	cp $(B)/install-$(APP).elf $(B)/install-vice-city-vapor.elf
-	@ls -l $(B)/install-vice-city-vapor.elf $(B)/Vice-City-Vapor-AIO.elf
+	@ls -l $(B)/install-vice-city-vapor.elf
 
 # all-in-one: build/Vice-City-Vapor-AIO.elf, one ELF to send with a payload loader, no FruitBasket install needed. It is
 # FruitBasket's phone host (phoned: it hooks the game's phone) with this app built in and the FruitBasket app (store)
