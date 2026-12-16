@@ -1,4 +1,4 @@
-# Puffco for GTA VI's phone
+# Vice City Vapor: Puffco for GTA VI's phone
 
 Control your **Puffco Peak Pro** from the iFruit phone in GTA VI on a jailbroken PS5, over the PS5's own Bluetooth.
 No dongle and no phone in between.
