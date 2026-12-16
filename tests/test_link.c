@@ -20,6 +20,7 @@ static void fresh(puffco_link_t *L, bool keep_bond) {
     puffco_bond_t b = L->bond;
     memset(L, 0, sizeof *L); L->status = st;
     if (keep_bond) L->bond = b;
+    L->allow_new = !L->bond.valid;       /* no saved Puffco: as Pair new Puffco (a plain Connect pairs none) */
 }
 static void sim_defaults(void) {
     bool bonded = sim.dev_bonded; uint8_t ltk[16], r[8]; uint16_t ediv = sim.dev_ediv;
@@ -184,6 +185,18 @@ static void scenario_refuses_pairing(puffco_link_t *L) {
     sim.pairable = true;
 }
 
+static void scenario_connect_pairs_none(puffco_link_t *L) {
+    printf("plain Connect with nothing saved: pairs nothing (Forget sticks), Pair new Puffco does\n");
+    sim_defaults(); sim.dev_bonded = false; fresh(L, false); L->allow_new = false;
+    int r = pl_connect(L);
+    CHECK(r == PL_E_NOT_PAIRED, "got %d (%s)", r, pl_error_text(r));
+    CHECK(sim.pair_requests == 0, "paired anyway (%d requests)", sim.pair_requests);
+    L->allow_new = true;
+    CHECK(pl_connect(L) == PL_OK && L->bond.keys.have_ltk, "Pair new Puffco paired it");
+    L->allow_new = false;
+    pl_disconnect(L);
+}
+
 static void scenario_power_off(puffco_link_t *L) {
     printf("power off from the phone, and out of range\n");
     sim_defaults(); fresh(L, true);
@@ -247,6 +260,7 @@ int main(void) {
     scenario_forgotten(&L);
     scenario_reconnect(&L);
     scenario_refuses_pairing(&L);
+    scenario_connect_pairs_none(&L);
     scenario_first_pairing(&L);
     scenario_power_off(&L);
     scenario_renamed(&L);

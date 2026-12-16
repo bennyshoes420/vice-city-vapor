@@ -264,7 +264,7 @@ static const uint8_t LORAX_SVC_LE[16] = { 0xd5, 0x5d, 0xd1, 0x5d, 0x8f, 0xd7, 0x
                                           0x8a, 0x47, 0x8a, 0xea, 0x7f, 0x96, 0x76, 0xe2 };
 
 void ble_parse_adv(ble_adv_report_t *r) {
-    r->has_name = r->has_company = r->has_lorax_uuid = false; r->name[0] = 0;
+    r->has_name = r->has_company = r->has_lorax_uuid = false; r->name[0] = 0; r->flags = 0; r->mfg_len = 0;
     for (int i = 0; i < r->data_len; ) {
         int len = r->data[i];
         if (len == 0 || i + 1 + len > r->data_len) break;             /* an AD structure: length, type, value */
@@ -273,6 +273,9 @@ void ble_parse_adv(ble_adv_report_t *r) {
             int n = vlen < 31 ? vlen : 31; memcpy(r->name, v, n); r->name[n] = 0; r->has_name = true;
         } else if (type == 0xFF && vlen >= 2) {
             r->company_id = v[0] | (v[1] << 8); r->has_company = true;
+            r->mfg_len = (uint8_t)(vlen - 2 < (int)sizeof r->mfg ? vlen - 2 : (int)sizeof r->mfg); memcpy(r->mfg, v + 2, r->mfg_len);
+        } else if (type == 0x01 && vlen >= 1) {
+            r->flags = v[0];
         } else if ((type == 0x06 || type == 0x07) && vlen >= 16) {
             for (int k = 0; k + 16 <= vlen; k += 16) if (!memcmp(v + k, LORAX_SVC_LE, 16)) r->has_lorax_uuid = true;
         }

@@ -200,7 +200,8 @@ def home():
                                         color=look.GRAY, size=pt(15), ellipsis=True, fit=True, binding=bind_text(TEXT(3))),
                                   look.hair('RECT_Sep', LP(h=3, va='VALIGN_BOTTOM', m=(pt(15), 0, 0, 0)))], LP(h=pt(44)))
     conn = look.group('Conn', [status,
-                               action('ROW_Connect', 'Scan & connect', 'PUFFCO_CONNECT', OFF, h=h),
+                               action('ROW_Connect', 'Connect', 'PUFFCO_CONNECT', OFF, h=h),
+                               action('ROW_Pair', 'Pair new Puffco (pairing mode)', 'PUFFCO_PAIR', None, h=h),
                                action('ROW_Disc', 'Disconnect', 'PUFFCO_DISCONNECT', ON, h=h),
                                look.cell('ROW_Devices', 'Paired Puffcos', value='\u203a', ev='PUFFCO_DEVICES', h=h),
                                action('ROW_Off', 'Power off the Puffco', 'PUFFCO_POWEROFF', ON, color=look.RED, sep=False, h=h)])
@@ -330,7 +331,7 @@ def devices():
     all_ = look.group('DAll', [action('ROW_DAll', 'Forget all', 'PUFFCO_FORGET', None, color=look.RED, sep=False, h=h)])
     all_ = stack('STACK_DAll', [all_], LP(m=(0, pt(10), 0, 0)), padding=0, binding=bind_if('Visible', INT(0), 0, 'GREATER'))
     lines = ["Forget removes only this PS5's pairing.", 'Your Puffco keeps its profiles and settings.',
-             'To reconnect: hold its button till it pulses blue.']
+             'To use it again: pairing mode (button till it pulses blue),', 'then Home > Pair new Puffco.']
     note = stack('STACK_DNote', [label('TXT_DNote%d' % i, t, 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(8) if i == 0 else pt(2), M, 0)),
                                        color=look.GRAY, size=pt(12)) for i, t in enumerate(lines)], LP(), padding=0)
     # the rows last: a hidden row may keep its space (it does in the preview), so any gap is at the bottom

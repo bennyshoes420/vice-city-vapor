@@ -25,7 +25,7 @@
 enum cmd { C_NONE, C_CONNECT, C_DISCONNECT, C_FORGET, C_START, C_BOOST, C_STOP, C_PROF0, C_PROF1, C_PROF2, C_PROF3, C_SAVE,
            C_RELOAD_PROFILES,
            C_STEALTH, C_BRT_UP, C_BRT_DN, C_LANTERN, C_LANTERN_COLOR, C_POWEROFF,
-           C_FORGET0, C_FORGET1, C_FORGET2, C_FORGET3 };   // C_FORGET: every Puffco; C_FORGETn: the Paired Puffcos page's row n
+           C_FORGET0, C_FORGET1, C_FORGET2, C_FORGET3, C_PAIR };   // C_FORGET: every Puffco; C_FORGETn: the Paired Puffcos page's row n
 enum { PG_HOME, PG_PROFILES, PG_LIGHTING, PG_METRICS };   // the tabs' pages (layout.py); PAGE_COLOR from app_gen.h
 enum link { L_IDLE, L_BUSY, L_ONLINE };
 
@@ -236,7 +236,7 @@ static void *ble_thread(void *arg) {
     puffco_yield = cmd_waiting;
     load_bond(); publish_devices(false);
     if (L.bond.valid) retry_at = phone_now();                       // reconnect to the paired Puffco on start
-    else set_status("Not paired. Press Scan & connect");
+    else set_status("No Puffco paired yet: Pair new Puffco");
     for (;;) {
         int c = pop_cmd();
         double now = phone_now();
@@ -259,8 +259,12 @@ static void *ble_thread(void *arg) {
             }
             put_known(); save_bond();                                 // (save_bond writes "bond" and the file)
             publish_devices(pl_up(&L));
-            char m[80]; snprintf(m, sizeof m, "Forgot %.40s. Pairing mode to connect again", who);
+            char m[80]; snprintf(m, sizeof m, "Forgot %.40s. Use again: Pair new Puffco", who);
             set_status(m);
+        } else if (c == C_PAIR && pl_up(&L)) {                      // Pair new Puffco while one is connected: let it go first
+            pl_disconnect(&L); retry_at = 0; was_up = false;
+            EDIT(g_snap.link = L_IDLE; g_snap.active_t0 = 0); publish_devices(false);
+            push_cmd(C_PAIR); continue;
         } else if (c == C_DISCONNECT) {
             pl_disconnect(&L); retry_at = 0; was_up = false;
             EDIT(g_snap.link = L_IDLE); set_status("Disconnected"); publish_devices(false);
@@ -273,9 +277,12 @@ static void *ble_thread(void *arg) {
                 else { set_status("Lost the Puffco, reconnecting"); retry_at = now + 2; quick_tries = 3; }
                 powered_off = false;
             }
-            if (c == C_CONNECT || (retry_at && now >= retry_at)) {
+            if (c == C_CONNECT || c == C_PAIR || (retry_at && now >= retry_at)) {
                 retry_at = 0;
+                L.allow_new = c == C_PAIR;                          // only Pair new Puffco pairs one this PS5 doesn't know
+                if (c == C_PAIR) set_status("Looking for a Puffco in pairing mode...");
                 int r = pl_connect(&L);
+                L.allow_new = false;
                 if (r == PL_OK) {
                     quick_tries = 0;
                     if (L.bond_changed) save_bond();
@@ -936,7 +943,7 @@ static int event_page(int ev) {
     if (ev == EV_PUFFCO_FORGET || ev == EV_PUFFCO_DEV0 || ev == EV_PUFFCO_DEV1 || ev == EV_PUFFCO_DEV2 || ev == EV_PUFFCO_DEV3)
         return PAGE_DEVICES;                    // the page an app event's button is on (-1: any)
     if (ev == EV_PUFFCO_START || ev == EV_PUFFCO_BOOST || ev == EV_PUFFCO_STOP || ev == EV_PUFFCO_CONNECT
-        || ev == EV_PUFFCO_DISCONNECT || ev == EV_PUFFCO_POWEROFF || ev == EV_PUFFCO_DEVICES) return PG_HOME;
+        || ev == EV_PUFFCO_DISCONNECT || ev == EV_PUFFCO_POWEROFF || ev == EV_PUFFCO_DEVICES || ev == EV_PUFFCO_PAIR) return PG_HOME;
     if (ev == EV_PUFFCO_PROF0 || ev == EV_PUFFCO_PROF1 || ev == EV_PUFFCO_PROF2 || ev == EV_PUFFCO_PROF3) return PG_PROFILES;
     if (ev == EV_PUFFCO_LANTERN || ev == EV_PUFFCO_LCOLOR || ev == EV_PUFFCO_LANIM || ev == EV_PUFFCO_LBRI || ev == EV_PUFFCO_STEALTH) return PG_LIGHTING;
     if (ev >= EV_PUFFCO_HUE && ev <= EV_PUFFCO_COLOR_CANCEL) return PAGE_COLOR;
@@ -950,7 +957,7 @@ static int event_page(int ev) {
 // A press shows on the phone at once ("Stopping..."): the Puffco's answer can take a moment over Bluetooth
 static void pending(int c) {
     const char *t = c == C_START ? "Starting..." : c == C_BOOST ? "Boosting..." : c == C_STOP ? "Stopping..."
-                  : c == C_CONNECT ? "Connecting..." : c == C_DISCONNECT ? "Disconnecting..." : c >= C_PROF0 && c <= C_PROF3 ? "Selecting the profile..."
+                  : c == C_CONNECT ? "Connecting..." : c == C_PAIR ? "Pairing a new Puffco..." : c == C_DISCONNECT ? "Disconnecting..." : c >= C_PROF0 && c <= C_PROF3 ? "Selecting the profile..."
                   : c == C_STEALTH ? "Stealth..." : c == C_LANTERN ? "Lantern..." : NULL;
     if (t) set_status(t);
 }
@@ -1011,7 +1018,7 @@ void app_event(int ev) {
     int c = ev == EV_PUFFCO_CONNECT ? C_CONNECT : ev == EV_PUFFCO_DISCONNECT ? C_DISCONNECT
           : ev == EV_PUFFCO_START ? C_START : ev == EV_PUFFCO_BOOST ? C_BOOST : ev == EV_PUFFCO_STOP ? C_STOP
           : ev == EV_PUFFCO_STEALTH ? C_STEALTH : ev == EV_PUFFCO_LANTERN ? C_LANTERN
-          : ev == EV_PUFFCO_POWEROFF ? C_POWEROFF
+          : ev == EV_PUFFCO_POWEROFF ? C_POWEROFF : ev == EV_PUFFCO_PAIR ? C_PAIR
           : ev == EV_PUFFCO_PROF0 ? C_PROF0 : ev == EV_PUFFCO_PROF1 ? C_PROF1 : ev == EV_PUFFCO_PROF2 ? C_PROF2
           : ev == EV_PUFFCO_PROF3 ? C_PROF3 : C_NONE;
     if (c != C_NONE) { phone_log("event %d -> cmd %d", ev, c); push_cmd(c); pending(c); }

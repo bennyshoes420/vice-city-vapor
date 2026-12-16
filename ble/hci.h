@@ -82,6 +82,7 @@ typedef struct {
     int8_t    rssi;
     char      name[32];                 /* parsed */
     uint16_t  company_id;
+    uint8_t   flags, mfg_len, mfg[24];  /* AD flags (0x01 limited / 0x02 general discoverable...); manufacturer data after the company id */
     bool      has_name, has_company, has_lorax_uuid;
 } ble_adv_report_t;
 

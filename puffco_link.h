@@ -16,7 +16,7 @@ typedef struct {
 } puffco_bond_t;
 
 enum { PL_OK = 0, PL_E_NOBT = -1, PL_E_NOTFOUND = -2, PL_E_CONNECT = -3, PL_E_NEEDS_PAIRING = -4, PL_E_GATT = -5,
-       PL_E_AUTH = -6 };
+       PL_E_AUTH = -6, PL_E_NOT_PAIRED = -7 };
 
 typedef void (*pl_status_cb)(const char *msg, void *user);
 
@@ -34,6 +34,7 @@ typedef struct {
     bool          bond_changed;
     uint8_t       refused[4][6];  /* Puffcos that turned us away this run (not in pairing mode): tried last */
     int           nrefused;
+    bool          allow_new;      /* in: pair a Puffco not paired with this PS5 (Pair new Puffco); else only saved ones */
     int           key_fails;      /* stored key failed this many times in a row on key_fail_addr: at 2, pair fresh */
     uint8_t       key_fail_addr[6];
     char          name[48], fw[32];

@@ -14,9 +14,10 @@ const char *pl_error_text(int e) {
     case PL_E_NOBT:          return "No Bluetooth access (see the log)";
     case PL_E_NOTFOUND:      return "No Puffco found. Wake it, then retry";
     case PL_E_CONNECT:       return "Couldn't connect to the Puffco";
-    case PL_E_NEEDS_PAIRING: return "Pair it: hold its button till it pulses blue, retry";
+    case PL_E_NEEDS_PAIRING: return "Pairing mode (button till blue), then Pair new Puffco";
     case PL_E_GATT:          return "Not a Peak Pro? (no Lorax service)";
     case PL_E_AUTH:          return "The Puffco refused the unlock";
+    case PL_E_NOT_PAIRED:    return "No paired Puffco nearby. New one? Pair new Puffco";
     default:                 return "Connected";
     }
 }
@@ -62,7 +63,8 @@ static bool looks_like_puffco(const ble_adv_report_t *r) {
 
 /* every device one scan heard, for the log */
 #define SEEN_MAX 40
-typedef struct { bdaddr_t a; char name[32]; int8_t rssi; uint16_t company; bool has_company, lorax; int hits; } seen_t;
+typedef struct { bdaddr_t a; char name[32]; int8_t rssi; uint16_t company; bool has_company, lorax; int hits;
+                 uint8_t flags, mfg_len, mfg[24]; } seen_t;
 static void note_seen(seen_t *t, int *n, const ble_adv_report_t *r) {
     int i = 0;
     while (i < *n && memcmp(t[i].a.addr, r->addr.addr, 6)) i++;
@@ -70,7 +72,8 @@ static void note_seen(seen_t *t, int *n, const ble_adv_report_t *r) {
     t[i].hits++;
     if (r->rssi > t[i].rssi) t[i].rssi = r->rssi;
     if (r->has_name) snprintf(t[i].name, sizeof t[i].name, "%s", r->name);
-    if (r->has_company) { t[i].company = r->company_id; t[i].has_company = true; }
+    if (r->has_company) { t[i].company = r->company_id; t[i].has_company = true; t[i].mfg_len = r->mfg_len; memcpy(t[i].mfg, r->mfg, r->mfg_len); }
+    if (r->flags) t[i].flags = r->flags;
     if (r->has_lorax_uuid) t[i].lorax = true;
 }
 int pl_last_scan_devices;
@@ -105,6 +108,10 @@ static int scan(puffco_link_t *L, cand_t *c) {
         LOG("  %02X:%02X:%02X:%02X:%02X:%02X rssi %d x%d name \"%s\"%s company %s%04x\n", b[5], b[4], b[3], b[2], b[1],
             b[0], seen[i].rssi, seen[i].hits, seen[i].name, seen[i].lorax ? " LORAX" : "",
             seen[i].has_company ? "0x" : "-", seen[i].has_company ? seen[i].company : 0);
+        if (seen[i].has_company && seen[i].company == PUFFCO_COMPANY) {       /* (to find what pairing mode looks like) */
+            char hx[3 * 24 + 1] = ""; for (int k = 0; k < seen[i].mfg_len; k++) snprintf(hx + 3 * k, 4, " %02x", seen[i].mfg[k]);
+            LOG("    flags 0x%02x, its data:%s\n", seen[i].flags, hx);
+        }
     }
     pl_last_scan_devices = nseen;
     return nc;
@@ -132,7 +139,7 @@ int pl_connect(puffco_link_t *L) {
         if (hci_init(&L->hci) < 0) return PL_E_NOBT;
         L->hci_ok = true;
     }
-    if (L->bond.valid) return connect_to(L, L->bond);
+    if (L->bond.valid && !L->allow_new) return connect_to(L, L->bond);
     status(L, "Scanning... wake your Puffco");
     cand_t c[CAND_MAX];
     int nc = scan(L, c);
@@ -148,6 +155,14 @@ int pl_connect(puffco_link_t *L) {
                 nb[k] = L->known[i]; nb[k].addr_type = c[k].type; known[k] = 2; break;
             }
     }
+    /* a plain Connect reconnects only to a Puffco paired with this PS5; a new one (or a forgotten one) only from Pair new
+       Puffco, which asks for its pairing mode first (a Peak Pro pairs again outside it, so Forget alone didn't stick) */
+    if (!L->allow_new) {
+        int m = 0;
+        for (int k = 0; k < nc; k++) if (known[k] == 2) { c[m] = c[k]; nb[m] = nb[k]; known[m] = known[k]; m++; }
+        if (!m) { LOG("none of the %d Puffco(s) heard is paired with this PS5\n", nc); return PL_E_NOT_PAIRED; }
+        nc = m;
+    }
     /* the order to try them: one paired before first (no pairing mode needed), one that turned us away this run last
        (a Puffco not in pairing mode costs ~6 s), then the strongest signal */
     int order[CAND_MAX];
@@ -155,7 +170,9 @@ int pl_connect(puffco_link_t *L) {
     for (int i = 1; i < nc; i++)
         for (int j = i; j > 0; j--) {
             int a = order[j - 1], b = order[j];
-            if (known[b] > known[a] || (known[b] == known[a] && c[b].rssi > c[a].rssi)) { order[j - 1] = b; order[j] = a; }
+            int ka = known[a], kb = known[b];
+            if (L->allow_new) { ka = ka == 1 ? 3 : ka; kb = kb == 1 ? 3 : kb; }   /* pairing a new one: new ones first */
+            if (kb > ka || (kb == ka && c[b].rssi > c[a].rssi)) { order[j - 1] = b; order[j] = a; }
             else break;
         }
     int r = PL_E_NOTFOUND;
