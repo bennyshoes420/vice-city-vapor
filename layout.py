@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Puffco: control a Puffco Peak Pro from GTA VI's phone (FruitBasket app), laid out like the Puffco app.
+Tabs: Home, Profiles, Lighting, Metrics; and a Color page (a profile's or the lantern's colour, from a row).
+
+Home is a live page (Makefile: PHONE_LIVE_PAGE=0): its picture (PIC_DIAL, slot 0) is what dial.c draws, up to 30
+frames a second: the Peak Pro lit in the profile's colour while it's idle, the heat screen while it heats. dial.png is
+what it shows until the first frame. The labels sit on top so the numbers stay sharp.
+
+The 10 texts and 7 ints are few, so a page that isn't on screen lends its values to the one that is: app.c writes
+each page's own when it comes up (PHONE_EV_PAGE). Always: TEXT(2) the Puffco's name, TEXT(3) the status line (the
+card's), INT(1) 100 (meters' max), INT(2) 1 while connected (Home, Profiles), INT(6) 1 while connected (Lighting,
+Color: a value may have at most 32 bindings), INT(5) the selected profile + 1 (0: none) for Home's colour dot.
+  Home     TEXT(0) big middle "412°" / "DONE"  TEXT(9) under it "0:42 LEFT"  TEXT(5) the pill "READY TO RIP"
+           TEXT(8) the profile card "NEW PROFILE~n~562° | 1:09 | Extreme"  TEXT(6) battery "95%"  TEXT(1) "15-20 dabs"
+           TEXT(7) bowl "70°"  TEXT(4) total dabs   INT(0) battery %   INT(4) bowl heat 0..100 (<= 8: safe to touch)
+  Lighting TEXT(6) lantern colour  TEXT(7) its animation  TEXT(1) brightness "80%"  INT(0) bit 0 lantern on, bit 1 stealth
+  Metrics  TEXT(0) total dabs  TEXT(9) "7.2"  TEXT(6) today  TEXT(7) streak  TEXT(1) best streak; the chart: PIC_WHEEL0..1
+  Color    TEXT(1) the name in caps  TEXT(6) hue "280°"  TEXT(5) brightness "100%"; the wheel: PIC_WHEEL0..3
+"""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../sdk/layout'))
+from phonekit import App, look
+from phonekit.look import pt
+from phonekit.ui import *
+from PIL import Image, ImageDraw
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+TABS = {0: 'Home', 1: 'Profiles', 2: 'Lighting', 3: 'Metrics'}
+TAB_ICONS = [('Home', 'home'), ('Profiles', 'sparkle'), ('Lighting', 'bulb'), ('Metrics', 'chart')]
+ON, ON_LIGHTS = (INT(2), 1), (INT(6), 1)
+OFF = (INT(2), 0)
+GREEN = 'COLOR_VALUE_POSITIVE'
+
+_icon = look.icon
+def icon(kind):
+    """look's tab icons, and two of the Puffco app's: a bulb (Lighting) and bars (Metrics)."""
+    if kind not in ('bulb', 'chart'): return _icon(kind)
+    S = 512; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); w = (255, 255, 255, 255); L = 34
+    if kind == 'bulb':
+        d.ellipse((126, 52, 386, 312), outline=w, width=L)
+        d.rectangle((190, 290, 322, 330), fill=(0, 0, 0, 0))
+        d.line([(196, 286), (196, 372)], fill=w, width=L); d.line([(316, 286), (316, 372)], fill=w, width=L)
+        d.line([(180, 372), (332, 372)], fill=w, width=L); d.line([(200, 430), (312, 430)], fill=w, width=L)
+    else:
+        for i, h in enumerate((170, 300, 230, 380)):
+            x = 88 + i * 92; d.rounded_rectangle((x, 450 - h, x + 60, 450), 14, fill=w)
+    return im
+look.icon = icon
+
+app = App(name='Puffco', slug='puffco', glyph='APP_ICON_AI_ASSISTANT_SMALL', version='1.0.2',
+          icon=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'icon.png'), author='bennyshoes420',
+          description="Control a Puffco Peak Pro over the PS5's own Bluetooth",
+          about=dict(by='bennyshoes420', links=[], note='Bluetooth: PS5 controller 0, Lorax protocol. Made with FruitBasket SDK'),
+          parents={'color': UP}, **look.app_args(tabs=len(TABS)))
+look.use(app, dict(TABS, color='Color'), TAB_ICONS)
+# The live page's picture must be the first one (slot 0); 256 x 256, stretched to HERO x HERO.
+TEX_DIAL = app.picture(Image.open(os.path.join(HERE, 'dial.png')).convert('RGBA'), 256, slot='dial')
+HERO = 600
+# A dot in each profile's colour (app.c paints them: PIC_DOT0..3), the list's icons 1..4
+def dot_png():
+    from PIL import ImageDraw
+    im = Image.new('RGBA', (512, 512), (0, 0, 0, 0)); ImageDraw.Draw(im).ellipse((80, 80, 432, 432), fill=(120, 120, 128, 255))
+    return im.resize((128, 128), Image.LANCZOS)
+TEX_DOTS = [app.picture(dot_png(), 128, slot='dot%d' % i) for i in range(4)]
+# The colour page's wheel (app.c paints it with dial_wheel: PIC_WHEEL0..3); Metrics borrows 0..1 for its chart
+def wheel_png():
+    import colorsys, math
+    n = 256; im = Image.new('RGBA', (n, n), (0, 0, 0, 255)); px = im.load(); c = n / 2
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + .5 - c, y + .5 - c; r = math.hypot(dx, dy)
+            if r <= 110:
+                h = (math.degrees(math.atan2(-dx, dy)) % 360) / 360
+                px[x, y] = tuple(int(v * 255 + .5) for v in colorsys.hsv_to_rgb(h, r / 110, 1)) + (255,)
+    return im
+# 256 x 256 in four 128 x 128 quarters (PIC_WHEEL0..3: top left, top right, bottom left, bottom right): the one 256
+# texture is the heat screen's, which only takes frames on its own page
+_w = wheel_png()
+TEX_WHEEL = [app.picture(_w.crop((128 * (i % 2), 128 * (i // 2), 128 * (i % 2) + 128, 128 * (i // 2) + 128)), 128, slot='wheel%d' % i)
+             for i in range(4)]
+WHEEL = 480
+
+
+def info(name, title, binding, sep=True):
+    return look.cell(name, title, value_binding=binding, focus=False, sep=sep)
+
+
+def action(name, title, ev, enabled, color=None, sep=True, h=None):
+    return look.cell(name, title, text_color=color or look.LINK, ev=ev, enabled=enabled, sep=sep, h=h)
+
+
+M = pt(12)                     # the pages' side margin
+CW = look.W - 2 * M            # a full-width card
+
+
+def card(name, kids, w, h, m=(0, 0, 0, 0), behaviors=None, binding=None):
+    """A rounded card in the cell colour (the Puffco app's tiles); with behaviors it lights up while focused."""
+    bg = [rect('RECT_%sBg' % name, color=look.CELL, radius=pt(10), lp=FILL())]
+    if behaviors: bg.append(rect('RECT_%sHi' % name, color=look.HILITE, radius=pt(10), lp=FILL(), binding=focus_binding()))
+    return panel(name, bg + kids, LP(w, h, ha='HALIGN_LEFT', m=m), behaviors, binding)
+
+
+def txt(name, raw, size, x, y, color=look.INK, binding=None, w=None, style='WIDGET_SUBHEADER_TEXT', ha='HALIGN_LEFT'):
+    return label(name, raw, style, LP(w=w, ha=ha, va='VALIGN_TOP', m=(x, y, 0, 0) if ha == 'HALIGN_LEFT' else (0, y, x, 0)),
+                 color=color, size=size, binding=binding)
+
+
+def section(name, title):
+    return label(name, title, 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(14), 0, pt(6))), color=look.GRAY, size=pt(13))
+
+
+@app.screen
+def home():
+    """As the Puffco app's Home: the Peak Pro (or the heat screen), its name, a pill with its state, the selected
+    profile with Start, Battery and Bowl Temp, Total Device Dabs; then Boost / Stop and the connection."""
+    def over(name, path, y, size, style='WIDGET_SUBHEADER_TEXT'):
+        return label(name, ' ', style, LP(w=HERO - 120, ha='HALIGN_CENTER', m=(0, y, 0, 0)), color=look.INK, size=size,
+                     halign='CENTER', binding=bind_text(path))
+    hero = panel('PAN_Hero', [
+        image('IMG_Dial', TEX_DIAL, LP(w=HERO, h=HERO, ha='HALIGN_CENTER'), fill=True),
+        over('TXT_Big', TEXT(0), HERO // 2 - pt(40), pt(58), style='WIDGET_HEADER_TEXT'),
+        over('TXT_Sub', TEXT(9), HERO // 2 + pt(26), pt(12))], LP(h=HERO))
+    name = label('TXT_Name', ' ', 'WIDGET_HEADER_TEXT', LP(w=look.W - 60, ha='HALIGN_CENTER'), color=look.INK,
+                 size=pt(22), halign='CENTER', binding=bind_text(TEXT(2)))
+    pw = pt(150)
+    pill = panel('PAN_Pill', [rect('RECT_Pill', color=look.CELL, radius=pt(11), lp=FILL()),
+                              rect('RECT_PillDot', color=GREEN, radius=pt(3), lp=LP(pt(6), pt(6), ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(10), 0, 0, 0)),
+                                   binding=shown_if(ON)),
+                              label('TXT_Pill', ' ', 'WIDGET_SUBHEADER_TEXT', LP(w=pw - pt(24), ha='HALIGN_RIGHT', va='VALIGN_CENTER', m=(0, 0, pt(6), 0)),
+                                    color=look.INK, size=pt(10), halign='CENTER', binding=bind_text(TEXT(5)))],
+                 LP(pw, pt(22), ha='HALIGN_CENTER', m=(0, pt(4), 0, pt(14))))
+    # the selected profile: its colour (the dot of its slot, INT(5) = slot + 1), name and settings; Cross starts it
+    ph = pt(64); d = pt(44)
+    dots = [image('IMG_PDot%d' % i, TEX_DOTS[i], LP(d, d, ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(8), 0, 0, 0)),
+                  binding=bind_alpha(INT(5), {i + 1: 100}, default=0)) for i in range(4)]
+    start = panel('PAN_Start', [rect('RECT_StartBg', color='COLOR_GRAY_MID', radius=pt(13), lp=FILL()),
+                                label('TXT_Start', 'START', 'WIDGET_HEADER_TEXT', CENTER(), color=look.INK, size=pt(12))],
+                  LP(pt(70), pt(26), ha='HALIGN_RIGHT', va='VALIGN_CENTER', m=(0, 0, pt(12), 0)))
+    prof = card('BTN_Start', dots + [
+        label('TXT_Card', ' ', 'WIDGET_SUBHEADER_TEXT', LP(w=CW - pt(150), ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(64), 0, 0, 0)),
+              color=look.INK, size=pt(14), binding=bind_text(TEXT(8))), start],
+        CW, ph, m=(M, 0, 0, pt(10)), behaviors=[focusable(), selectable(event('PUFFCO_START'))], binding=enabled_if(ON))
+    # Battery and Bowl Temp, side by side
+    hw = (CW - pt(10)) // 2; th = pt(96); mw = hw - pt(28)
+    batt = card('PAN_Batt', [txt('TXT_BattT', 'Battery', pt(13), pt(14), pt(10), look.GRAY),
+                             txt('TXT_Batt', ' ', pt(26), pt(14), pt(28), binding=bind_text(TEXT(6)), style='WIDGET_HEADER_TEXT'),
+                             meter('METER_Batt', mw, 8, color=GREEN, binding=bind_meter(INT(0), INT(1)),
+                                   lp=LP(mw, 8, ha='HALIGN_LEFT', va='VALIGN_TOP', m=(pt(14), pt(62), 0, 0))),
+                             txt('TXT_BattSub', ' ', pt(11), pt(14), pt(74), look.GRAY, binding=bind_text(TEXT(1)))], hw, th)
+    bowl = card('PAN_Bowl', [txt('TXT_BowlT', 'Bowl Temp', pt(13), pt(14), pt(10), look.GRAY),
+                             txt('TXT_Bowl', ' ', pt(26), pt(14), pt(28), binding=bind_text(TEXT(7)), style='WIDGET_HEADER_TEXT'),
+                             meter('METER_Bowl', mw, 8, color=look.RED, binding=bind_meter(INT(4), INT(1)),
+                                   lp=LP(mw, 8, ha='HALIGN_LEFT', va='VALIGN_TOP', m=(pt(14), pt(62), 0, 0))),
+                             txt('TXT_Safe', 'Safe to touch', pt(11), pt(14), pt(74), look.GRAY, binding=shown_if((INT(4), 8, 'LESS_EQUAL'))),
+                             txt('TXT_Hot', 'Hot', pt(11), pt(14), pt(74), look.RED, binding=shown_if((INT(4), 8, 'GREATER')))],
+                hw, th, m=(pt(10), 0, 0, 0))
+    tiles = stack('STACK_Tiles', [batt, bowl], LP(ha='HALIGN_LEFT', m=(M, 0, 0, pt(10))), horizontal=True, padding=0)
+    dabs = card('PAN_Dabs', [txt('TXT_DabsT', 'Total Device Dabs', pt(13), pt(14), pt(10), look.GRAY),
+                             txt('TXT_Dabs', ' ', pt(26), pt(14), pt(28), binding=bind_text(TEXT(4)), style='WIDGET_HEADER_TEXT')],
+                CW, pt(70), m=(M, 0, 0, pt(6)))
+    h = pt(42)
+    heat = look.group('Heat', [action('ROW_Boost', 'Boost', 'PUFFCO_BOOST', ON, h=h),
+                               action('ROW_Stop', 'Stop heating', 'PUFFCO_STOP', ON, color=look.RED, sep=False, h=h)])
+    conn = look.group('Conn', [info('ROW_Status', 'Status', bind_text(TEXT(3))),
+                               action('ROW_Connect', 'Scan & connect', 'PUFFCO_CONNECT', OFF, h=h),
+                               action('ROW_Disc', 'Disconnect', 'PUFFCO_DISCONNECT', ON, h=h),
+                               action('ROW_Forget', 'Forget this Puffco', 'PUFFCO_FORGET', None, color=look.RED, h=h),
+                               action('ROW_Off', 'Power off the Puffco', 'PUFFCO_POWEROFF', ON, color=look.RED, sep=False, h=h)])
+    return stack('STACK_Home', [hero, name, pill, prof, tiles, dabs, section('SEC_Heat', 'HEAT'), heat,
+                                section('SEC_Conn', 'CONNECTION'), conn], LP(), padding=0)
+
+
+@app.page(1)
+def profiles():
+    """The 4 profiles (Cross opens one), or one profile's editor (use it, name, temperature, time, vapor, colour, Save,
+    Back): a list app.c fills."""
+    rows = list_view('LIST_Prof', rows=12, icons=TEX_DOTS, w=CW, row_h=pt(54), gap=pt(6), size=pt(17), sub_size=pt(13),
+                     bg=look.CELL, focus_bg=look.HILITE, sub_color=look.GRAY, lp=LP(m=(0, pt(10), 0, pt(12))))
+    return stack('STACK_Profiles', [section('SEC_PList', 'MY DEVICE'), rows], LP(), padding=0)
+
+
+@app.page(2)
+def lighting():
+    """The Peak Pro's lights: the lantern (on / off, its colour on the Color page, its animation), brightness and
+    stealth mode."""
+    h = pt(44)
+    def sw(name, title, ev, bit):
+        on = lambda: bind_alpha(INT(0), {v: 100 for v in range(4) if v & bit}, default=0)
+        c = look.cell(name, title, ev=ev, enabled=ON_LIGHTS, h=h)
+        return panel('PAN_' + name, [c, switch('SW_' + name, on, w=pt(46), h=pt(26), on_color=GREEN, lp=LP(pt(46), pt(26), ha='HALIGN_RIGHT', va='VALIGN_CENTER', m=(0, 0, pt(15), 0)))], LP(h=h))
+    kw = dict(w=CW, h=h, vw=pt(110), size=pt(17), minus='\u2039', plus='\u203a', d=pt(28), bg=look.HILITE, key='COLOR_GRAY_MID', accent=look.LINK,
+              lp=LP(CW, h, ha='HALIGN_CENTER'))
+    lantern = look.group('Lantern', [
+        sw('ROW_Lantern', 'Lantern', 'PUFFCO_LANTERN', 1),
+        look.cell('ROW_LColor', 'Lantern color', value_binding=bind_text(TEXT(6)), ev='PUFFCO_LCOLOR', enabled=ON_LIGHTS, h=h, sep=False)])
+    anim = stepper('LAnim', 'PUFFCO_LANIM', 'Animation', binding=bind_text(TEXT(7)), **kw)
+    bright = stepper('LBri', 'PUFFCO_LBRI', 'Brightness', binding=bind_text(TEXT(1)), **kw)
+    stealth = look.group('Stealth', [sw('ROW_Stealth', 'Stealth mode', 'PUFFCO_STEALTH', 2)])
+    note = label('TXT_StealthNote', 'Stealth dims the lights while you heat.', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(6), 0, 0)),
+                 color=look.GRAY, size=pt(12))
+    return stack('STACK_Lighting', [section('SEC_Lantern', 'LANTERN'), lantern, panel('PAN_LGap', [], LP(h=pt(8))), anim,
+                                    section('SEC_Lights', 'LIGHTS'), bright, panel('PAN_LGap2', [], LP(h=pt(8))), stealth, note], LP(), padding=0)
+
+
+@app.page(3)
+def metrics():
+    """Total dabs, the Puffco's own average a day, a chart of the last 14 days (dabs a day, from the days the app saw
+    the Puffco: PIC_WHEEL0..1 side by side, 256 x 128), today, the current and best streak."""
+    q = CW // 2
+    total = card('PAN_MTotal', [txt('TXT_MTotalT', 'Total Device Dabs', pt(13), pt(14), pt(10), look.GRAY),
+                                txt('TXT_MTotal', ' ', pt(30), pt(14), pt(28), binding=bind_text(TEXT(0)), style='WIDGET_HEADER_TEXT'),
+                                txt('TXT_MAvgT', 'Avg a day', pt(11), pt(14), pt(10), look.GRAY, ha='HALIGN_RIGHT'),
+                                txt('TXT_MAvg', ' ', pt(17), pt(14), pt(28), binding=bind_text(TEXT(9)), ha='HALIGN_RIGHT')],
+                 CW, pt(70), m=(M, pt(10), 0, pt(10)))
+    chart = panel('PAN_Chart', [image('IMG_Chart%d' % i, TEX_WHEEL[i], LP(w=q + 2, h=q + 2, ha='HALIGN_LEFT', va='VALIGN_TOP', m=(q * i - 1, -1, 0, 0)), fill=True)
+                                for i in range(2)], LP(w=CW, h=q, ha='HALIGN_LEFT', m=(M, 0, 0, 0)))
+    cap = label('TXT_MCap', 'Dabs a day, the last 14 days (today on the right)', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(4), 0, pt(10))),
+                color=look.GRAY, size=pt(11))
+    hw = (CW - pt(10)) // 2; th = pt(84)
+    def tile(name, title, path, m):
+        return card('PAN_' + name, [txt('TXT_%sT' % name, title, pt(13), pt(14), pt(10), look.GRAY),
+                                    txt('TXT_' + name, ' ', pt(24), pt(14), pt(30), binding=bind_text(path), style='WIDGET_HEADER_TEXT')], hw, th, m=m)
+    row1 = stack('STACK_MRow1', [tile('MToday', 'Today', TEXT(6), (0, 0, 0, 0)), tile('MStreak', 'Current Streak', TEXT(7), (pt(10), 0, 0, 0))],
+                 LP(ha='HALIGN_LEFT', m=(M, 0, 0, pt(10))), horizontal=True, padding=0)
+    best = card('PAN_MBest', [txt('TXT_MBestT', 'Personal best streak', pt(13), pt(14), pt(10), look.GRAY),
+                              txt('TXT_MBest', ' ', pt(24), pt(14), pt(30), binding=bind_text(TEXT(1)), style='WIDGET_HEADER_TEXT')], CW, th, m=(M, 0, 0, pt(8)))
+    note = label('TXT_MNote', 'Counted on this PS5 from the days the app sees your Puffco.', 'WIDGET_SUBHEADER_TEXT',
+                 LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(4), 0, 0)), color=look.GRAY, size=pt(11))
+    return stack('STACK_Metrics', [total, chart, cap, row1, best, note], LP(), padding=0)
+
+
+@app.page('color')
+def color():
+    """A colour, as the Puffco app's colour page: the profile's name, a colour wheel with a ring on the colour, then
+    Hue, Brightness (D-pad Left / Right), Presets (White among them), Save and Cancel. app.c sets, while it's on screen:
+    TEXT(1) the name in caps, TEXT(6) hue "280°", TEXT(5) brightness "100%" and the
+    wheel's pictures (Circle = Cancel)."""
+    rw = look.W - 2 * pt(12)
+    name = label('TXT_CName', ' ', 'WIDGET_HEADER_TEXT', LP(w=look.W - 60, ha='HALIGN_CENTER', m=(0, pt(4), 0, pt(6))), color=look.INK,
+                 size=pt(17), halign='CENTER', binding=bind_text(TEXT(1)))
+    q = WHEEL // 2
+    wheel = panel('PAN_Wheel', [image('IMG_Wheel%d' % i, TEX_WHEEL[i], LP(w=q + 2, h=q + 2, ha='HALIGN_LEFT', va='VALIGN_TOP',
+                                                                          m=(q * (i % 2) - 1, q * (i // 2) - 1, 0, 0)), fill=True) for i in range(4)],
+                  LP(w=WHEEL, h=WHEEL, ha='HALIGN_CENTER', m=(0, 0, 0, pt(8))))
+    kw = dict(w=rw, h=pt(42), vw=pt(70), size=pt(16), minus='\u2039', plus='\u203a', d=pt(28), bg=look.HILITE, key=look.CELL, accent=look.LINK,
+              lp=LP(rw, pt(42), ha='HALIGN_CENTER', m=(0, 0, 0, pt(2))))
+    hue = stepper('CHue', 'PUFFCO_HUE', 'Hue', binding=bind_text(TEXT(6)), **kw)
+    bri = stepper('CBri', 'PUFFCO_BRI', 'Brightness', binding=bind_text(TEXT(5)), **kw)
+    pre = stepper('CPre', 'PUFFCO_PRESET', 'Presets', **kw)
+    h = pt(40)
+    acts = look.group('CActs', [action('ROW_CSave', 'Save', 'PUFFCO_COLOR_SAVE', ON_LIGHTS, h=h),
+                                action('ROW_CCancel', 'Cancel', 'PUFFCO_COLOR_CANCEL', None, color=look.RED, sep=False, h=h)])
+    return stack('STACK_Color', [name, wheel, hue, bri, pre, acts], LP(), padding=0)
+
+
+if __name__ == '__main__':
+    app.main()
