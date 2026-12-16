@@ -92,6 +92,9 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   the new **Pair new Puffco** row, after putting it in pairing mode: a Peak Pro accepts a new pairing even outside
   pairing mode, so Connect used to pair a forgotten Puffco again by itself.
 - The scan logs each Puffco's advert flags and data, to learn how a Puffco in pairing mode shows itself.
+- Connects at the parameters a Peak Pro asks for (15 ms, 2 s timeout) from the start, so the link never has to change
+  them: after each change the link dropped about 10 s later (PS5 logs, 2026-12-16).
+- On start, a few quick tries to reconnect the paired Puffco (the first one often failed to set up).
 
 ## v1.0.1 (2026-12-15)
 - First working release: pair a Peak Pro over the PS5's own Bluetooth, start / boost / stop heat cycles, battery,

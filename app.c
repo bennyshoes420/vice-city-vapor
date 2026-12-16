@@ -235,7 +235,8 @@ static void *ble_thread(void *arg) {
     }
     puffco_yield = cmd_waiting;
     load_bond(); publish_devices(false);
-    if (L.bond.valid) retry_at = phone_now();                       // reconnect to the paired Puffco on start
+    if (L.bond.valid) { retry_at = phone_now(); quick_tries = 3; }  // reconnect to the paired Puffco on start (the first
+                                                                    // try often failed to set up: a few quick ones)
     else set_status("No Puffco paired yet: Pair new Puffco");
     for (;;) {
         int c = pop_cmd();
