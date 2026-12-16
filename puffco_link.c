@@ -14,7 +14,7 @@ const char *pl_error_text(int e) {
     case PL_E_NOBT:          return "No Bluetooth access (see the log)";
     case PL_E_NOTFOUND:      return "No Puffco found. Wake it, then retry";
     case PL_E_CONNECT:       return "Couldn't connect to the Puffco";
-    case PL_E_NEEDS_PAIRING: return "Pairing needed: hold the button till it pulses blue";
+    case PL_E_NEEDS_PAIRING: return "Pair it: hold its button till it pulses blue, retry";
     case PL_E_GATT:          return "Not a Peak Pro? (no Lorax service)";
     case PL_E_AUTH:          return "The Puffco refused the unlock";
     default:                 return "Connected";
@@ -124,6 +124,11 @@ int pl_connect(puffco_link_t *L) {
         memset(&nb, 0, sizeof nb);
         if (!scan(L, &nb.addr, &nb.addr_type)) return PL_E_NOTFOUND;
         nb.valid = true;
+        for (int i = 0; i < PL_KNOWN; i++)                               /* paired before: its keys and handles */
+            if (L->known[i].valid && !memcmp(L->known[i].addr.addr, nb.addr.addr, 6)) {
+                uint8_t t = nb.addr_type; nb = L->known[i]; nb.addr_type = t;
+                LOG("paired before: using its stored key\n"); break;
+            }
     }
     status(L, "Connecting...");
     if (ble_connect(&L->hci, &nb.addr, nb.addr_type, &L->conn, 8000) < 0) return PL_E_CONNECT;
@@ -169,7 +174,9 @@ int pl_connect(puffco_link_t *L) {
     int r = lorax_authenticate(&L->lrx);
     if (GATT_NEEDS_PAIRING(r)) return fail(L, PL_E_NEEDS_PAIRING);
     if (r == -ENOTCONN) return fail(L, PL_E_CONNECT);
-    if (r < 0) return fail(L, PL_E_AUTH);
+    /* (no encrypted link: a Peak Pro that still holds an older pairing answers "pairing not supported" and then never
+       answers the unlock; in pairing mode it pairs again) */
+    if (r < 0) return fail(L, secure ? PL_E_AUTH : PL_E_NEEDS_PAIRING);
 
     if (lorax_read_str(&L->lrx, PATH_DEVICE_NAME, L->name, sizeof L->name) < 0 || !L->name[0]) snprintf(L->name, sizeof L->name, "Puffco");
     if (lorax_read_str(&L->lrx, PATH_FW_VER, L->fw, sizeof L->fw) < 0) L->fw[0] = 0;

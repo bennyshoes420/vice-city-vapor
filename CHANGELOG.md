@@ -33,6 +33,10 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   the game").
 
 ### Fixes and other changes
+- Two or more Puffcos: the app remembers every Puffco it paired (up to 4). Forget only stops reconnecting; scanning
+  again for a Puffco it knows reuses that Puffco's key, because a Peak Pro that still holds a pairing refuses a new
+  one ("pairing not supported") and then never answers the unlock. When that happens with a Puffco the app doesn't
+  know, it now says to hold the button till it pulses blue (pairing mode), not "refused the unlock".
 - Some Peak Pros dropped the link about 30 s after every connect ("unacceptable connection parameters"): the app now
   answers the Puffco's request for other connection parameters and applies them.
 - Puffcos with a custom name are found: the scan also knows Puffco's Bluetooth company id (0x0c03) in the advert.

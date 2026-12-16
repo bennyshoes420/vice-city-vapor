@@ -71,21 +71,39 @@ static void on_status(const char *m, void *u) { (void)u; phone_log("%s", m); EDI
 
 // ---- the bond, as hex in the settings: "1:" + the struct ----
 static puffco_link_t L;
-static void load_bond(void) {
-    char s[256]; phone_pref_text("bond", s, sizeof s, "");
-    memset(&L.bond, 0, sizeof L.bond);
-    size_t n = sizeof L.bond;
+// "bond": the Puffco to reconnect to; "known0".."known3": every Puffco paired (Forget keeps it there, so pairing
+// that Puffco again reuses its key: a Peak Pro refuses a second pairing)
+static void bond_get(const char *key, puffco_bond_t *bd) {
+    char s[256]; phone_pref_text(key, s, sizeof s, "");
+    memset(bd, 0, sizeof *bd);
+    size_t n = sizeof *bd;
     if (strncmp(s, "1:", 2) || strlen(s) != 2 + 2 * n) return;
-    uint8_t *b = (uint8_t *)&L.bond;
-    for (size_t i = 0; i < n; i++) { unsigned v; if (sscanf(s + 2 + 2 * i, "%2x", &v) != 1) { memset(&L.bond, 0, n); return; } b[i] = (uint8_t)v; }
+    uint8_t *b = (uint8_t *)bd;
+    for (size_t i = 0; i < n; i++) { unsigned v; if (sscanf(s + 2 + 2 * i, "%2x", &v) != 1) { memset(bd, 0, n); return; } b[i] = (uint8_t)v; }
 }
-static void save_bond(void) {
-    char s[256]; size_t n = sizeof L.bond; const uint8_t *b = (const uint8_t *)&L.bond;
-    if (!L.bond.valid) { phone_pref_set_text("bond", ""); phone_pref_save(); return; }
+static void bond_put(const char *key, const puffco_bond_t *bd) {
+    char s[256]; size_t n = sizeof *bd; const uint8_t *b = (const uint8_t *)bd;
+    if (!bd->valid) { phone_pref_set_text(key, ""); return; }
     if (2 + 2 * n >= sizeof s) { phone_log("bond too big to save"); return; }
     strcpy(s, "1:");
     for (size_t i = 0; i < n; i++) snprintf(s + 2 + 2 * i, 3, "%02x", b[i]);
-    phone_pref_set_text("bond", s); phone_pref_save();
+    phone_pref_set_text(key, s);
+}
+static void load_bond(void) {
+    bond_get("bond", &L.bond);
+    for (int i = 0; i < PL_KNOWN; i++) { char k[8]; snprintf(k, sizeof k, "known%d", i); bond_get(k, &L.known[i]); }
+}
+static void save_bond(void) {
+    bond_put("bond", &L.bond);
+    if (L.bond.valid && L.bond.keys.have_ltk) {                    // into the known list (same address: replaced)
+        int at = -1;
+        for (int i = 0; i < PL_KNOWN && at < 0; i++) if (L.known[i].valid && !memcmp(L.known[i].addr.addr, L.bond.addr.addr, 6)) at = i;
+        for (int i = 0; i < PL_KNOWN && at < 0; i++) if (!L.known[i].valid) at = i;
+        if (at < 0) { memmove(&L.known[0], &L.known[1], sizeof L.known[0] * (PL_KNOWN - 1)); at = PL_KNOWN - 1; }   // full: the oldest goes
+        L.known[at] = L.bond;
+        for (int i = 0; i < PL_KNOWN; i++) { char k[8]; snprintf(k, sizeof k, "known%d", i); bond_put(k, &L.known[i]); }
+    }
+    phone_pref_save();
 }
 
 // merge a poll into the snapshot (a fast poll reads only part)

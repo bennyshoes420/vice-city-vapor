@@ -27,6 +27,10 @@ typedef struct {
     lorax_t       lrx;
     bool          hci_ok, linked;
     puffco_bond_t bond;       /* in: the Puffco paired before (if any); out: updated when bond_changed */
+    /* every Puffco paired before (the app's "known" list): a scan that finds one of them reuses its keys. A Peak Pro
+       keeps its pairing and answers a new one with "pairing not supported", so a forgotten key couldn't be redone. */
+#define PL_KNOWN 4
+    puffco_bond_t known[PL_KNOWN];
     bool          bond_changed;
     char          name[48], fw[32];
     pl_status_cb  status; void *user;
