@@ -49,7 +49,7 @@ def icon(kind):
 look.icon = icon
 
 import datetime
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 BUILT = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')   # About shows it: which build is loaded
 import os, sys
 if len(sys.argv) > 1:                                    # the build dir: the same time for app.c's logs and the AIO popups
