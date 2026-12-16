@@ -53,6 +53,9 @@ static void le_signal(gatt_client_t *gc, const uint8_t *d, uint16_t len) {
         uint16_t imin = d[4] | (d[5] << 8), imax = d[6] | (d[7] << 8), lat = d[8] | (d[9] << 8), to = d[10] | (d[11] << 8);
         bool ok = imin >= 6 && imin <= imax && imax <= 3200 && lat <= 499 && to >= 10 && to <= 3200
                   && to * 10u > (1u + lat) * imax * 1.25 * 2;
+        /* EXPERIMENT: turn down anything faster than 30 ms. At 15 ms the PS5's chip (shared with the DualSense) lost
+           the link every few seconds at times (41 drops in 6 min); 1.0.1 at 30-50 ms never dropped */
+        if (ok && imax < 24) ok = false;
         uint8_t rsp[6] = { 0x13, id, 2, 0, ok ? 0 : 1, 0 };
         hci_send_acl(gc->hci, gc->conn->handle, L2CAP_CID_LE_SIG, rsp, sizeof rsp);
         LOG("connection parameters asked: interval %.2f-%.2f ms, latency %u, timeout %u ms: %s\n", imin * 1.25, imax * 1.25, lat, to * 10u,

@@ -45,6 +45,8 @@ release: in testing it couldn't hold a steady Bluetooth link yet.
 - Pairing trades identity keys both ways, as phones do.
 
 ### Fixes
+- (test19, under test) The link stays at 30-50 ms (as 1.0.1) and turns down a Puffco's request for 15 ms: at 15 ms the
+  PS5's chip, shared with the DualSense, lost the link every few seconds at times (41 drops in 6 minutes).
 - Buttons answer faster: a press goes before the Bluetooth poll and before the heat screen's next frame, and the phone
   shows it at once (Starting..., Stopping...). The heat screen runs at 20 fps while heating and 2 fps otherwise.
 - The Puffco no longer heats by itself while you move through the menus (the game sent Home's Start along with other

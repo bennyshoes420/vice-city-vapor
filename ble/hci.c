@@ -347,10 +347,8 @@ int ble_connect(hci_state_t *h, const bdaddr_t *addr, uint8_t addr_type, ble_con
         0x60, 0x00, 0x30, 0x00,               /* scan interval 60 ms, window 30 ms */
         0x00, addr_type, 0, 0, 0, 0, 0, 0,    /* no filter list; peer type + address (below) */
         BLE_ADDR_PUBLIC,
-        0x0C, 0x00, 0x0C, 0x00,               /* connection interval 15 ms */
-        0x00, 0x00, 0xC8, 0x00,               /* latency 0, supervision timeout 2 s */
-        /* (what a Peak Pro asks for: started at 30-50 ms / 6 s, it asked for these at once, and after each such
-           change the link dropped ~10 s later with 0x08, PS5 test 2026-12-16; started at them, nothing to change) */
+        0x18, 0x00, 0x28, 0x00,               /* connection interval 30..50 ms (1.0.1's: steady with the DualSense) */
+        0x00, 0x00, 0x58, 0x02,               /* latency 0, supervision timeout 6 s */
         0x00, 0x00, 0x00, 0x00 };
     memcpy(p + 6, addr->addr, 6);
     memset(conn, 0, sizeof *conn);
