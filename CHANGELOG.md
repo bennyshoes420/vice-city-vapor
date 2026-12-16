@@ -6,7 +6,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 
 ### Vice City Vapor
 - The app is called **Vice City Vapor** on the phone (its home icon, title and About). Its id stays `puffco`, so
-  settings, the pairing and store installs carry over.
+  settings, the pairing and store installs carry over. The repo is now `bennyshoes420/vice-city-vapor` (the old
+  `puffco-ps5` link redirects).
 
 ### Laid out like the Puffco app
 - Tabs are now **Home, Profiles, Lighting, Metrics** (was Puffco, Device, Profiles, Settings), plus a **Color** page.

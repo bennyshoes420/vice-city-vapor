@@ -33,7 +33,7 @@ if not os.path.exists(p) or open(p).read() != text: open(p, 'w').write(text)
 
 # host.c
 BUNDLE_ENSURE = r'''
-// ---- all-in-one (puffco-ps5 aio/aio.py): apps built into this phoned, installed like the FruitBasket app ----
+// ---- all-in-one (vice-city-vapor aio/aio.py): apps built into this phoned, installed like the FruitBasket app ----
 #include "bundle.h"
 static void bundle_ensure(void) {
     for (int k = 0; k < BUNDLE_N; k++) {

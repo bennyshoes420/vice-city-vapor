@@ -76,7 +76,7 @@ Pillow. The app builds inside a FruitBasket checkout:
 
 ```
 git clone https://github.com/hadobedo/FruitBasket
-git clone https://github.com/bennyshoes420/puffco-ps5 FruitBasket/apps/puffco
+git clone https://github.com/bennyshoes420/vice-city-vapor FruitBasket/apps/puffco
 cd FruitBasket/apps/puffco
 make release      # build/install-puffco.elf
 make aio          # build/Puffco-AIO.elf (Puffco only, no FruitBasket needed)
