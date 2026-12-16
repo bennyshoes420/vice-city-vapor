@@ -7,10 +7,10 @@ No dongle and no phone in between.
 
 Pair your Peak Pro once, then use the in-game phone like the Puffco app. Home shows your Peak Pro lit in the heat
 profile's colour, with your profile, battery, bowl temperature and total dabs. Press Start and it turns into an animated
-heat screen at 30 fps: an arc that grows as the chamber heats, smoke pouring off it, a countdown while the cycle runs,
+heat screen: an arc that grows as the chamber heats, smoke pouring off it, a countdown while the cycle runs,
 and DONE at the end. Edit your four profiles (temperature, duration, vapor control, colour on a colour wheel), set the
 lantern's colour and animation, brightness and stealth mode, and see your dabs a day. Reconnects by itself after the
-first pairing.
+first pairing, and stays connected until you disconnect.
 
 ![the heat screen](preview.gif)
 
@@ -20,39 +20,46 @@ What's new: [CHANGELOG.md](CHANGELOG.md)
 
 ## Install
 
-Two ways, both on a jailbroken PS5 with GTA VI 01.002.001:
+On a jailbroken PS5 with GTA VI 01.002.001: send `Vice-City-Vapor-AIO.elf` from [Releases](../../releases/latest)
+with your payload loader, once each boot. It carries the phone host it needs (FruitBasket's), installs the app and
+puts only Vice City Vapor on the phone. Don't run FruitBasket at the same time.
 
-- **Puffco only (no FruitBasket):** send `Vice-City-Vapor-AIO.elf` from [Releases](../../releases/latest) with your payload
-  loader, once each boot. It carries the phone host it needs, installs the app and puts only Puffco on the phone.
-- **With [FruitBasket](https://github.com/hadobedo/FruitBasket):** open FruitBasket, go to **Get Apps** and install
-  **Puffco**; or send `install-vice-city-vapor.elf` from [Releases](../../releases/latest) once. FruitBasket starts the app
-  from then on.
+After loading a new version, close GTA VI fully and open it again: the game keeps the phone screen it first loaded.
+
+(A FruitBasket add-on, `install-vice-city-vapor.elf` / `make release`, builds from this repo but isn't released yet:
+it can't hold a steady Bluetooth link so far.)
 
 ## First pairing
 
-1. Turn off Bluetooth on your phone (or disconnect any Puffco app), so the Puffco can be found.
-2. Hold the Puffco's button about 6 seconds, until it pulses blue.
-3. In GTA VI open the phone, then **Puffco > Scan & connect**.
+1. Turn off Bluetooth on your phone (or close the Puffco app), so nothing else holds the Puffco.
+2. Hold the Puffco's button until it pulses blue (pairing mode).
+3. In GTA VI open the phone, then **Vice City Vapor > Pair new Puffco**.
 
-Don't run another PS5 Bluetooth payload (GhostTooth, HearBridge, BlueV...) at the same time.
+After that, **Connect** (or the app by itself) reconnects. To pair it again from scratch, Forget it on **Paired
+Puffcos** and repeat the steps. Don't run another PS5 Bluetooth payload (GhostTooth, HearBridge, BlueV...) at the same
+time.
 
 ## Tabs
 
 - **Home:** your Peak Pro (the heat screen while it heats), its name and state, the selected profile with Start,
-  Battery (dabs left), Bowl Temp (safe to touch or hot), Total Device Dabs. Boost, Stop heating, then Status, Scan &
-  connect, Disconnect, Forget this Puffco, Power off
+  Battery (dabs left), Bowl Temp (safe to touch or hot), Total Device Dabs. Boost, Stop heating, then Status,
+  Connect, Pair new Puffco, Disconnect, Paired Puffcos, Power off; About at the bottom
 - **Profiles:** your 4 profiles in their own colors. Open one to use it, rename it, or change its temperature,
   duration, vapor control (Smooth, Bold, Intense, Extreme) and color, then Save it to the Puffco
 - **Lighting:** lantern on / off, its color and animation (Static, Breathing, Rising, Circling), brightness, stealth mode
 - **Metrics:** total dabs, the Puffco's average a day, dabs a day for the last 14 days, today, current and best streak.
   Counted on the PS5 from the days the app sees your Puffco (the Puffco app's own metrics live in its cloud)
+- **Paired Puffcos** (from Home): the Puffcos paired with this PS5, Forget on each (press twice) and Forget all.
+  Forget removes only the PS5's pairing; the Puffco keeps its settings
 - **Color** (from a profile's or the lantern's Color row): a colour wheel. Left / Right on Hue and Brightness, or pick a
   preset, then Save
 
 ## Troubleshooting
 
 Logs are in `/data/fruitbasket/apps/puffco/`: `puffco.log` (what the app did) and `bt.log` (every Bluetooth step,
-and every device each scan heard). "No Puffco found" usually means something else is connected to the Puffco.
+and every device each scan heard); `/data/fruitbasket/phoned/phoned.log` for the phone host. Each starts with the
+version and build time. "No paired Puffco nearby" means Connect found none it knows: use Pair new Puffco. If the
+Puffco isn't found at all, something else (a phone) is probably connected to it.
 
 Renamed Puffcos are found by their Puffco Bluetooth service and address, whatever the name. If yours still isn't
 found, put its name (or part of it) on a line in `/data/fruitbasket/apps/puffco/name.txt`.
@@ -65,7 +72,7 @@ Puffco's Lorax protocol (`lorax/`). It never sends HCI Reset or detaches the ker
 because the system's driver takes some packets.
 
 The heat screen (`dial.c`) is drawn in C into a 256 x 256 picture, encoded as BC7 and sent to FruitBasket's live page
-up to 30 times a second, only while Home is on screen. Its colour is the profile's lamp colour, read from the
+20 times a second while it heats (2 otherwise), only while Home is on screen, and pauses briefly after each press. Its colour is the profile's lamp colour, read from the
 Puffco (`/p/app/thc/colr`). The idle Peak Pro is `art/peak.py`'s drawing, lit by `dial.c`. The colour wheel and the
 Metrics chart are drawn the same way into four 128 x 128 pictures.
 
@@ -78,9 +85,8 @@ Pillow. The app builds inside a FruitBasket checkout:
 git clone https://github.com/hadobedo/FruitBasket
 git clone https://github.com/bennyshoes420/vice-city-vapor FruitBasket/apps/puffco
 cd FruitBasket/apps/puffco
-make vcv          # both release ELFs: build/install-vice-city-vapor.elf and build/Vice-City-Vapor-AIO.elf
-make release      # build/install-puffco.elf (the same add-on under the SDK's name)
-make aio          # build/Vice-City-Vapor-AIO.elf (Vice City Vapor only, no FruitBasket needed)
+make aio          # build/Vice-City-Vapor-AIO.elf: the release (Vice City Vapor only, no FruitBasket needed)
+make vcv          # that and the FruitBasket add-on (build/install-vice-city-vapor.elf, not released yet)
 make bt-test      # the Bluetooth stack against a simulated PS5 controller and Peak Pro, on a PC
 make check        # FruitBasket's pre-release checks
 make dial-preview # the heat screen's frames on a PC (build/dial-frames.raw)
