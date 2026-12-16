@@ -24,7 +24,8 @@
 
 enum cmd { C_NONE, C_CONNECT, C_DISCONNECT, C_FORGET, C_START, C_BOOST, C_STOP, C_PROF0, C_PROF1, C_PROF2, C_PROF3, C_SAVE,
            C_RELOAD_PROFILES,
-           C_STEALTH, C_BRT_UP, C_BRT_DN, C_LANTERN, C_LANTERN_COLOR, C_POWEROFF };
+           C_STEALTH, C_BRT_UP, C_BRT_DN, C_LANTERN, C_LANTERN_COLOR, C_POWEROFF,
+           C_FORGET0, C_FORGET1, C_FORGET2, C_FORGET3 };   // C_FORGET: every Puffco; C_FORGETn: the Paired Puffcos page's row n
 enum { PG_HOME, PG_PROFILES, PG_LIGHTING, PG_METRICS };   // the tabs' pages (layout.py); PAGE_COLOR from app_gen.h
 enum link { L_IDLE, L_BUSY, L_ONLINE };
 
@@ -32,6 +33,7 @@ enum link { L_IDLE, L_BUSY, L_ONLINE };
 typedef struct {
     int    link;
     char   status[64], name[48];
+    char   dev[PL_KNOWN][32]; int ndev, dev_on;   // the Puffcos paired with this PS5 (Paired Puffcos page); dev_on: the connected one, or -1
     puffco_state_t st;          // merged from polls: st.ok says which fields have been read since connecting
     int    lantern;
     puffco_profile_t prof[PUFFCO_PROFILES];  // the saved profiles (prof[i].ok == 0: not read yet)
@@ -72,8 +74,10 @@ static void on_status(const char *m, void *u) { (void)u; phone_log("%s", m); EDI
 
 // ---- the bond, as hex in the settings: "1:" + the struct ----
 static puffco_link_t L;
-// "bond": the Puffco to reconnect to; "known0".."known3": every Puffco paired (Forget keeps it there, so pairing
-// that Puffco again reuses its key: a Peak Pro refuses a second pairing)
+// "bond": the Puffco to reconnect to; "known0".."known3": every Puffco paired, "kname0".."kname3" their names (the
+// Paired Puffcos page). Forget removes a Puffco from all of them: only this PS5's pairing; nothing on the Puffco changes,
+// and the app's other settings (history, ...) stay. Connecting it again then needs its pairing mode.
+static char g_kname[PL_KNOWN][32];
 static void bond_get(const char *key, puffco_bond_t *bd) {
     char s[256]; phone_pref_text(key, s, sizeof s, "");
     memset(bd, 0, sizeof *bd);
@@ -92,7 +96,23 @@ static void bond_put(const char *key, const puffco_bond_t *bd) {
 }
 static void load_bond(void) {
     bond_get("bond", &L.bond);
-    for (int i = 0; i < PL_KNOWN; i++) { char k[8]; snprintf(k, sizeof k, "known%d", i); bond_get(k, &L.known[i]); }
+    for (int i = 0; i < PL_KNOWN; i++) {
+        char k[8]; snprintf(k, sizeof k, "known%d", i); bond_get(k, &L.known[i]);
+        snprintf(k, sizeof k, "kname%d", i); phone_pref_text(k, g_kname[i], sizeof g_kname[i], "Puffco");
+    }
+}
+static void put_known(void) {
+    for (int i = 0; i < PL_KNOWN; i++) {
+        char k[8]; snprintf(k, sizeof k, "known%d", i); bond_put(k, &L.known[i]);
+        snprintf(k, sizeof k, "kname%d", i); phone_pref_set_text(k, L.known[i].valid ? g_kname[i] : "");
+    }
+}
+static void publish_devices(bool up) {             // the Paired Puffcos page's rows, from the known list
+    EDIT(g_snap.ndev = 0; g_snap.dev_on = -1;
+         for (int i = 0; i < PL_KNOWN; i++) if (L.known[i].valid) {
+             if (up && L.bond.valid && !memcmp(L.known[i].addr.addr, L.bond.addr.addr, 6)) g_snap.dev_on = g_snap.ndev;
+             snprintf(g_snap.dev[g_snap.ndev++], sizeof g_snap.dev[0], "%s", g_kname[i]);
+         });
 }
 static void save_bond(void) {
     bond_put("bond", &L.bond);
@@ -100,9 +120,13 @@ static void save_bond(void) {
         int at = -1;
         for (int i = 0; i < PL_KNOWN && at < 0; i++) if (L.known[i].valid && !memcmp(L.known[i].addr.addr, L.bond.addr.addr, 6)) at = i;
         for (int i = 0; i < PL_KNOWN && at < 0; i++) if (!L.known[i].valid) at = i;
-        if (at < 0) { memmove(&L.known[0], &L.known[1], sizeof L.known[0] * (PL_KNOWN - 1)); at = PL_KNOWN - 1; }   // full: the oldest goes
+        if (at < 0) {                                                // full: the oldest goes
+            memmove(&L.known[0], &L.known[1], sizeof L.known[0] * (PL_KNOWN - 1));
+            memmove(g_kname[0], g_kname[1], sizeof g_kname[0] * (PL_KNOWN - 1)); at = PL_KNOWN - 1;
+        }
         L.known[at] = L.bond;
-        for (int i = 0; i < PL_KNOWN; i++) { char k[8]; snprintf(k, sizeof k, "known%d", i); bond_put(k, &L.known[i]); }
+        snprintf(g_kname[at], sizeof g_kname[at], "%s", L.name[0] ? L.name : "Puffco");
+        put_known();
     }
     phone_pref_save();
 }
@@ -210,23 +234,41 @@ static void *ble_thread(void *arg) {
         fprintf(stderr, "---- Vice City Vapor " VCV_VERSION " Bluetooth log (built " VCV_BUILT ")\n");
     }
     puffco_yield = cmd_waiting;
-    load_bond();
+    load_bond(); publish_devices(false);
     if (L.bond.valid) retry_at = phone_now();                       // reconnect to the paired Puffco on start
     else set_status("Not paired. Press Scan & connect");
     for (;;) {
         int c = pop_cmd();
         double now = phone_now();
-        if (c == C_FORGET) {
-            pl_disconnect(&L); memset(&L.bond, 0, sizeof L.bond); save_bond(); retry_at = 0; was_up = false;
-            EDIT(g_snap.name[0] = 0; g_snap.link = L_IDLE; g_snap.st.ok = 0; memset(g_snap.prof, 0, sizeof g_snap.prof));
-            set_status("Forgotten. Scan & connect to pair again");
+        if (c == C_FORGET || (c >= C_FORGET0 && c <= C_FORGET3)) {
+            // the n-th paired Puffco (the page lists the valid ones in order), or all of them
+            int want = c == C_FORGET ? -1 : c - C_FORGET0, k = -1, n = 0;
+            for (int i = 0; i < PL_KNOWN && k < 0; i++) if (L.known[i].valid && n++ == want) k = i;
+            char who[40] = "every Puffco";
+            bool cur = false;
+            if (want >= 0 && k < 0) { set_status("That Puffco is already forgotten"); publish_devices(pl_up(&L)); continue; }
+            if (k >= 0) {
+                snprintf(who, sizeof who, "%s", g_kname[k]);
+                cur = L.bond.valid && !memcmp(L.known[k].addr.addr, L.bond.addr.addr, 6);
+                memmove(&L.known[k], &L.known[k + 1], sizeof L.known[0] * (PL_KNOWN - 1 - k)); memset(&L.known[PL_KNOWN - 1], 0, sizeof L.known[0]);
+                memmove(g_kname[k], g_kname[k + 1], sizeof g_kname[0] * (PL_KNOWN - 1 - k)); g_kname[PL_KNOWN - 1][0] = 0;
+            } else { memset(L.known, 0, sizeof L.known); memset(g_kname, 0, sizeof g_kname); cur = true; }
+            if (cur) {
+                pl_disconnect(&L); memset(&L.bond, 0, sizeof L.bond); retry_at = 0; was_up = false;
+                EDIT(g_snap.name[0] = 0; g_snap.link = L_IDLE; g_snap.st.ok = 0; memset(g_snap.prof, 0, sizeof g_snap.prof));
+            }
+            put_known(); save_bond();                                 // (save_bond writes "bond" and the file)
+            publish_devices(pl_up(&L));
+            char m[80]; snprintf(m, sizeof m, "Forgot %.40s. Pairing mode to connect again", who);
+            set_status(m);
         } else if (c == C_DISCONNECT) {
             pl_disconnect(&L); retry_at = 0; was_up = false;
-            EDIT(g_snap.link = L_IDLE); set_status("Disconnected");
+            EDIT(g_snap.link = L_IDLE); set_status("Disconnected"); publish_devices(false);
         } else if (!pl_up(&L)) {
             if (was_up) {                                           // dropped: out of range, powered off...
                 was_up = false;
                 EDIT(g_snap.link = L_IDLE; g_snap.active_t0 = 0);
+                publish_devices(false);
                 if (powered_off) { set_status("Powered off"); retry_at = 0; }
                 else { set_status("Lost the Puffco, reconnecting"); retry_at = now + 2; quick_tries = 3; }
                 powered_off = false;
@@ -237,6 +279,7 @@ static void *ble_thread(void *arg) {
                 if (r == PL_OK) {
                     quick_tries = 0;
                     if (L.bond_changed) save_bond();
+                    publish_devices(true);
                     was_up = true; next_fast = next_full = 0; prof_todo = (1u << PUFFCO_PROFILES) - 1;
                     EDIT(snprintf(g_snap.name, sizeof g_snap.name, "%s", L.name); g_snap.link = L_ONLINE; g_snap.st.ok = 0;
                          g_snap.active_t0 = 0);
@@ -289,6 +332,7 @@ static void *ble_thread(void *arg) {
 // ---- main thread ----------------------------------------------------------------------------------------------
 static unsigned g_seen = ~0u;
 static double g_off_armed;
+static double g_forget_armed; static int g_forget_which;    // Paired Puffcos: the first press asks (row n, or -1: all)
 
 static const char *state_text(int s);
 static void start_tick(double now);
@@ -422,6 +466,17 @@ static void prof_line(const puffco_profile_t *p, char *out, size_t n) {   // "48
     if (p->ok & HP_TIME) snprintf(d, sizeof d, " · %d:%02d", (int)(p->time_s + 0.5f) / 60, (int)(p->time_s + 0.5f) % 60);
     if (p->ok & HP_VAPOR) snprintf(v, sizeof v, " · %s", VAPOR[vapor_ix(p->vapor)]);
     snprintf(out, n, "%s%s%s", t, d, v);
+}
+
+static void devices_values(const snap_t *s) {        // Paired Puffcos: INT(0) how many rows, TEXT(0) (1) (4) (5) their names
+    static const int TX[4] = { 0, 1, 4, 5 };              // layout.py PLAIN_TEXTS
+    phone_int(0, s->ndev);
+    for (int i = 0; i < 4; i++) {
+        char t[64];
+        if (i >= s->ndev) snprintf(t, sizeof t, " ");
+        else snprintf(t, sizeof t, "%.31s%s", s->dev[i], i == s->dev_on ? "  (connected)" : "");
+        text_if_changed(TX[i], t);
+    }
 }
 
 static void plain_profiles(const snap_t *s, bool on) {     // lists off: Profiles' plain rows, TEXT(0..3) "Name · 485°F"
@@ -829,6 +884,7 @@ void app_tick(double now) {
     pthread_mutex_lock(&g_mx); s = g_snap; v = g_ver; pthread_mutex_unlock(&g_mx);
     static int drawn_page = -1;
     if (g_off_armed && now - g_off_armed > 3) { g_off_armed = 0; g_seen = ~0u; }
+    if (g_forget_armed && now - g_forget_armed > 4) { g_forget_armed = 0; g_seen = ~0u; }
     bool on = s.link == L_ONLINE; unsigned ok = on ? s.st.ok : 0;
     if (on && (ok & PF_DABS) && s.st.dabs) hist_note(s.st.dabs);
     if (g_page != drawn_page) { memset(g_tlast, 0, sizeof g_tlast); g_seen = ~0u; }   // the page's own texts again
@@ -853,7 +909,12 @@ void app_tick(double now) {
     phone_int(2, on); phone_int(6, on);                       // layout.py: one copy for Home and Profiles, one for the rest
     phone_int(5, on && (ok & PF_PROFILE) && s.st.profile < 4 ? s.st.profile + 1 : 0);
     phone_text(2, s.name[0] ? s.name : "No Puffco");
-    phone_text(3, g_off_armed ? "Press Power off again to confirm" : s.status);
+    char ask[80] = "";
+    if (g_forget_armed) {
+        if (g_forget_which < 0) snprintf(ask, sizeof ask, "Press again to forget every Puffco");
+        else snprintf(ask, sizeof ask, "Press again to forget %.40s", g_forget_which < s.ndev ? s.dev[g_forget_which] : "it");
+    }
+    phone_text(3, g_off_armed ? "Press Power off again to confirm" : ask[0] ? ask : s.status);
     if (on && (ok & PF_PROFILE) && s.st.profile < 4 && s.prof[s.st.profile].ok & HP_COLOR) dot(s.st.profile, s.prof[s.st.profile].rgb);
     switch (g_page) {
     case PG_HOME: home_values(&s, on, ok); break;
@@ -861,13 +922,16 @@ void app_tick(double now) {
     case PG_METRICS: metrics_values(&s, ok); break;
     case PAGE_COLOR: if (K.open) color_texts(); break;
     case PG_PROFILES: phone_int(0, !g_lists); if (!g_lists) plain_profiles(&s, on); break;
+    case PAGE_DEVICES: devices_values(&s); break;
     }
     list_refresh(&s);
 }
 
-static int event_page(int ev) {                    // the page an app event's button is on (-1: any)
+static int event_page(int ev) {
+    if (ev == EV_PUFFCO_FORGET || ev == EV_PUFFCO_DEV0 || ev == EV_PUFFCO_DEV1 || ev == EV_PUFFCO_DEV2 || ev == EV_PUFFCO_DEV3)
+        return PAGE_DEVICES;                    // the page an app event's button is on (-1: any)
     if (ev == EV_PUFFCO_START || ev == EV_PUFFCO_BOOST || ev == EV_PUFFCO_STOP || ev == EV_PUFFCO_CONNECT
-        || ev == EV_PUFFCO_DISCONNECT || ev == EV_PUFFCO_FORGET || ev == EV_PUFFCO_POWEROFF) return PG_HOME;
+        || ev == EV_PUFFCO_DISCONNECT || ev == EV_PUFFCO_POWEROFF || ev == EV_PUFFCO_DEVICES) return PG_HOME;
     if (ev == EV_PUFFCO_PROF0 || ev == EV_PUFFCO_PROF1 || ev == EV_PUFFCO_PROF2 || ev == EV_PUFFCO_PROF3) return PG_PROFILES;
     if (ev == EV_PUFFCO_LANTERN || ev == EV_PUFFCO_LCOLOR || ev == EV_PUFFCO_LANIM || ev == EV_PUFFCO_LBRI || ev == EV_PUFFCO_STEALTH) return PG_LIGHTING;
     if (ev >= EV_PUFFCO_HUE && ev <= EV_PUFFCO_COLOR_CANCEL) return PAGE_COLOR;
@@ -928,7 +992,16 @@ void app_event(int ev) {
         if (!g_off_armed) { g_off_armed = phone_now(); g_seen = ~0u; return; }   // first press: ask to confirm
         g_off_armed = 0;
     }
-    int c = ev == EV_PUFFCO_CONNECT ? C_CONNECT : ev == EV_PUFFCO_DISCONNECT ? C_DISCONNECT : ev == EV_PUFFCO_FORGET ? C_FORGET
+    if (ev == EV_PUFFCO_DEVICES) { phone_page(PAGE_DEVICES); return; }
+    int dev = ev == EV_PUFFCO_DEV0 ? 0 : ev == EV_PUFFCO_DEV1 ? 1 : ev == EV_PUFFCO_DEV2 ? 2 : ev == EV_PUFFCO_DEV3 ? 3 : -2;
+    if (ev == EV_PUFFCO_FORGET || dev >= 0) {                     // Paired Puffcos: press twice
+        int which = dev >= 0 ? dev : -1;
+        if (!g_forget_armed || g_forget_which != which) { g_forget_armed = phone_now(); g_forget_which = which; g_seen = ~0u; return; }
+        g_forget_armed = 0; g_seen = ~0u;
+        int c = which < 0 ? C_FORGET : C_FORGET0 + which;
+        phone_log("forget %d -> cmd %d", which, c); push_cmd(c); set_status("Forgetting..."); return;
+    }
+    int c = ev == EV_PUFFCO_CONNECT ? C_CONNECT : ev == EV_PUFFCO_DISCONNECT ? C_DISCONNECT
           : ev == EV_PUFFCO_START ? C_START : ev == EV_PUFFCO_BOOST ? C_BOOST : ev == EV_PUFFCO_STOP ? C_STOP
           : ev == EV_PUFFCO_STEALTH ? C_STEALTH : ev == EV_PUFFCO_LANTERN ? C_LANTERN
           : ev == EV_PUFFCO_POWEROFF ? C_POWEROFF

@@ -61,14 +61,14 @@ app = App(name='Vice City Vapor', slug='puffco', glyph='APP_ICON_AI_ASSISTANT_SM
           description="Control a Puffco Peak Pro over the PS5's own Bluetooth",
           about=dict(by='bennyshoes420', links=[], sections=[('Version', ['Vice City Vapor %s (Puffco app)' % VERSION, 'Built %s' % BUILT])], note='Bluetooth: PS5 controller 0, Lorax protocol. Made with FruitBasket SDK'),
           parents={'color': UP}, **look.app_args(tabs=len(TABS)))
-look.use(app, dict(TABS, color='Color'), TAB_ICONS)
+look.use(app, dict(TABS, color='Color', devices='Paired Puffcos'), TAB_ICONS)
 # No About button in the nav bar: Up from the top of a page landed on it instead of scrolling back up (PS5 test,
 # 2026-12-16). About is a row at the bottom of Home instead; its page keeps the nav bar's Back.
-_TITLES = dict(TABS, color='Color')
+_TITLES = dict(TABS, color='Color', devices='Paired Puffcos')
 def nav_items():                       # look.use's nav bar without its About button
     n = app.current_page
     out = [label('TXT_Title', _TITLES.get(n, app.about_label if n == ABOUT else app.name), 'WIDGET_HEADER_TEXT', CENTER(), color=look.INK, size=44)]
-    if n == ABOUT: out.append(look.bar_button(app, 'Back', 'Back', [focusable(), selectable(UP)], chevron=True))
+    if n in (ABOUT, 'devices'): out.append(look.bar_button(app, 'Back', 'Back', [focusable(), selectable(UP)], chevron=True))
     return out
 app.header_items = nav_items
 # The live page's picture must be the first one (slot 0); 256 x 256, stretched to HERO x HERO.
@@ -202,7 +202,7 @@ def home():
     conn = look.group('Conn', [status,
                                action('ROW_Connect', 'Scan & connect', 'PUFFCO_CONNECT', OFF, h=h),
                                action('ROW_Disc', 'Disconnect', 'PUFFCO_DISCONNECT', ON, h=h),
-                               action('ROW_Forget', 'Forget this Puffco', 'PUFFCO_FORGET', None, color=look.RED, h=h),
+                               look.cell('ROW_Devices', 'Paired Puffcos', value='\u203a', ev='PUFFCO_DEVICES', h=h),
                                action('ROW_Off', 'Power off the Puffco', 'PUFFCO_POWEROFF', ON, color=look.RED, sep=False, h=h)])
     about = look.group('About', [panel('ROW_About', [rect('RECT_Cell', color=look.CELL, lp=FILL()),
                                                      rect('RECT_Hilite', color=look.HILITE, lp=FILL(), binding=focus_binding()),
@@ -304,6 +304,38 @@ def color():
     acts = look.group('CActs', [action('ROW_CSave', 'Save', 'PUFFCO_COLOR_SAVE', ON_LIGHTS, h=h),
                                 action('ROW_CCancel', 'Cancel', 'PUFFCO_COLOR_CANCEL', None, color=look.RED, sep=False, h=h)])
     return stack('STACK_Color', [name, wheel, solo('CHue', hue), solo('CBri', bri), solo('CPre', pre), acts], LP(), padding=0)
+
+
+@app.page('devices')
+def devices():
+    """The Puffcos paired with this PS5 (opened from Home's Paired Puffcos row): Cross on one, twice, forgets it; Forget
+    all. Forget removes only this PS5's pairing: nothing on the Puffco changes. app.c sets, while it's on screen: INT(0)
+    how many there are, TEXT(0) (1) (4) (5) their names ("PEAK PRO  (connected)"); TEXT(3) the status / the ask."""
+    h = pt(44)
+    status = panel('ROW_DStatus', [rect('RECT_Cell', color=look.CELL, lp=FILL()),
+                                   label('TXT_DStatus', ' ', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(15), 0, pt(15), 0)),
+                                         color=look.GRAY, size=pt(15), ellipsis=True, fit=True, binding=bind_text(TEXT(3)))], LP(h=h))
+    def row(i):
+        k = [rect('RECT_Cell', color=look.CELL, lp=FILL()), rect('RECT_Hilite', color=look.HILITE, lp=FILL(), binding=focus_binding()),
+             label('TXT_Dev', ' ', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(15), 0, pt(90), 0)),
+                   color=look.INK, size=pt(17), ellipsis=True, fit=True, binding=bind_text(TEXT(PLAIN_TEXTS[i]))),
+             label('TXT_DevForget', 'Forget', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_RIGHT', va='VALIGN_CENTER', m=(0, 0, pt(15), 0)),
+                   color=look.RED, size=pt(15))]
+        if i: k.append(look.hair('RECT_Sep', LP(h=3, va='VALIGN_TOP', m=(pt(15), 0, 0, 0))))
+        return panel('ROW_Dev%d' % i, k, LP(h=h), [focusable(), selectable(event('PUFFCO_DEV%d' % i))],
+                     binding=bind_if('Visible', INT(0), i, 'GREATER'))
+    rows = look.group('Devs', [row(i) for i in range(4)])
+    none = label('TXT_DNone', 'No Puffco is paired with this PS5 yet.', 'WIDGET_SUBHEADER_TEXT',
+                 LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(6), M, 0)), color=look.GRAY, size=pt(15), binding=bind_if('Visible', INT(0), 0))
+    all_ = look.group('DAll', [action('ROW_DAll', 'Forget all', 'PUFFCO_FORGET', None, color=look.RED, sep=False, h=h)])
+    all_ = stack('STACK_DAll', [all_], LP(m=(0, pt(10), 0, 0)), padding=0, binding=bind_if('Visible', INT(0), 0, 'GREATER'))
+    lines = ["Forget removes only this PS5's pairing.", 'Your Puffco keeps its profiles and settings.',
+             'To reconnect: hold its button till it pulses blue.']
+    note = stack('STACK_DNote', [label('TXT_DNote%d' % i, t, 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(8) if i == 0 else pt(2), M, 0)),
+                                       color=look.GRAY, size=pt(12)) for i, t in enumerate(lines)], LP(), padding=0)
+    # the rows last: a hidden row may keep its space (it does in the preview), so any gap is at the bottom
+    return stack('STACK_Devices', [section('SEC_DStatus', 'STATUS'), status, all_, note, section('SEC_Devs', 'PAIRED WITH THIS PS5'), rows, none],
+                 LP(), padding=0)
 
 
 if __name__ == '__main__':

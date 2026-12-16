@@ -76,6 +76,11 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   new pairing works), so a Puffco that dropped its pairing no longer loops on "Couldn't connect to the Puffco".
 - The version and build time show when the payload starts: on the PS5's "is ready" popup, printed to the payload
   loader's output, at the top of phoned.log, puffco.log and bt.log.
+- Forget really forgets now: it removes that Puffco's pairing from this PS5 completely (before, a backup copy of the
+  key let it reconnect without pairing mode). Nothing on the Puffco changes: its profiles and settings stay, and so do
+  the app's other settings. Connecting it again needs its pairing mode.
+- New **Paired Puffcos** page (Home > Connection): every Puffco paired with this PS5, the connected one marked, with
+  Forget on each (press twice) and Forget all. It replaces Home's "Forget this Puffco" row.
 
 ## v1.0.1 (2026-12-15)
 - First working release: pair a Peak Pro over the PS5's own Bluetooth, start / boost / stop heat cycles, battery,
