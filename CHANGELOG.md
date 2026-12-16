@@ -32,6 +32,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   the game").
 
 ### Fixes and other changes
+- Some Peak Pros dropped the link about 30 s after every connect ("unacceptable connection parameters"): the app now
+  answers the Puffco's request for other connection parameters and applies them.
 - Puffcos with a custom name are found: the scan also knows Puffco's Bluetooth company id (0x0c03) in the advert.
 - The connection status has its own row, so a long one no longer runs over the "Status" title.
 - Buttons answer faster: a press stops the Bluetooth status poll so its command goes first (presses waited up to 12 s

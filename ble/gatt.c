@@ -44,7 +44,34 @@ static void att_error(gatt_client_t *gc, uint8_t op, uint16_t handle, uint8_t er
     att_send(gc, e, 5);
 }
 
+/* L2CAP LE signalling: the device asking for other connection parameters (Connection Parameter Update Request). Left
+   unanswered, a Peak Pro (PS5 test 2026-12-16) dropped the link 30 s after every connect with reason
+   0x3b (unacceptable connection parameters). Accept and apply them; reject anything out of the spec's ranges. */
+static void le_signal(gatt_client_t *gc, const uint8_t *d, uint16_t len) {
+    uint8_t code = d[0], id = d[1]; uint16_t dl = d[2] | (d[3] << 8);
+    if (code == 0x12 && dl >= 8 && len >= 12) {
+        uint16_t imin = d[4] | (d[5] << 8), imax = d[6] | (d[7] << 8), lat = d[8] | (d[9] << 8), to = d[10] | (d[11] << 8);
+        bool ok = imin >= 6 && imin <= imax && imax <= 3200 && lat <= 499 && to >= 10 && to <= 3200
+                  && to * 10u > (1u + lat) * imax * 1.25 * 2;
+        uint8_t rsp[6] = { 0x13, id, 2, 0, ok ? 0 : 1, 0 };
+        hci_send_acl(gc->hci, gc->conn->handle, L2CAP_CID_LE_SIG, rsp, sizeof rsp);
+        LOG("connection parameters asked: interval %.2f-%.2f ms, latency %u, timeout %u ms: %s\n", imin * 1.25, imax * 1.25, lat, to * 10u,
+            ok ? "accepted" : "rejected");
+        if (ok) {
+            uint16_t h = gc->conn->handle;
+            uint8_t p[14] = { h & 0xFF, h >> 8, imin & 0xFF, imin >> 8, imax & 0xFF, imax >> 8, lat & 0xFF, lat >> 8,
+                              to & 0xFF, to >> 8, 0, 0, 0, 0 };
+            int r = hci_cmd(gc->hci, HCI_OP_LE_CONN_UPDATE, p, sizeof p, NULL, 0, 300, 1);
+            if (r) LOG("connection update: status %d\n", r);
+        }
+    } else if (code == 0x12 || code == 0x14 || code == 0x16 || code == 0x17) {   /* other requests we don't serve */
+        uint8_t rej[6] = { 0x01, id, 2, 0, 0, 0 };                                /* Command Reject: not understood */
+        hci_send_acl(gc->hci, gc->conn->handle, L2CAP_CID_LE_SIG, rej, sizeof rej);
+    }
+}
+
 void gatt_on_pdu(gatt_client_t *gc, uint16_t cid, const uint8_t *d, uint16_t len) {
+    if (cid == L2CAP_CID_LE_SIG && len >= 4) { le_signal(gc, d, len); return; }
     if (cid != L2CAP_CID_ATT || len < 1) return;                         /* SMP outside pairing: ignored */
     uint8_t op = d[0];
     if ((op == ATT_OP_HANDLE_NOTIFY || op == ATT_OP_HANDLE_INDICATE) && len >= 3) {

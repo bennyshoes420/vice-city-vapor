@@ -33,6 +33,7 @@
 #define HCI_OP_LE_CREATE_CONN         HCI_OPCODE(0x08, 0x000D)
 #define HCI_OP_LE_CREATE_CONN_CANCEL  HCI_OPCODE(0x08, 0x000E)
 #define HCI_OP_LE_START_ENCRYPTION    HCI_OPCODE(0x08, 0x0019)
+#define HCI_OP_LE_CONN_UPDATE         HCI_OPCODE(0x08, 0x0013)
 
 /* ---- events ---- */
 #define HCI_EVT_DISCONNECT_COMPLETE   0x05
@@ -64,6 +65,7 @@
 
 #define L2CAP_CID_ATT       0x0004
 #define L2CAP_CID_SMP       0x0006
+#define L2CAP_CID_LE_SIG    0x0005
 
 #define HCI_MAX_EVT_LEN     (2 + 255)
 #define HCI_MAX_PDU         600          /* L2CAP PDU (ATT MTU 517 + header) */
