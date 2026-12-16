@@ -80,7 +80,7 @@ int pl_last_scan_devices;
 
 /* every Puffco one scan heard: it listens 2 s more after the first, so with several Puffcos around each gets a turn */
 #define CAND_MAX 4
-typedef struct { bdaddr_t a; uint8_t type; int8_t rssi; } cand_t;
+typedef struct { bdaddr_t a; uint8_t type; int8_t rssi; bool pairing; } cand_t;
 static int scan(puffco_link_t *L, cand_t *c) {
     ble_adv_report_t r[BLE_MAX_ADV_REPORTS];
     if (ble_scan_start(&L->hci, BLE_SCAN_ACTIVE, 0x0060, 0x0030) < 0) return false;
@@ -94,9 +94,12 @@ static int scan(puffco_link_t *L, cand_t *c) {
             if (looks_like_puffco(&r[i])) {
                 int k = 0;
                 while (k < nc && memcmp(c[k].a.addr, r[i].addr.addr, 6)) k++;
-                if (k < nc) { if (r[i].rssi > c[k].rssi) c[k].rssi = r[i].rssi; continue; }
+                /* pairing mode: a Peak Pro's advert data went from 02 01 .. to 02 02 .. when it was put in pairing
+                   mode (a Peak Pro, PS5 log 2026-12-16); one not in it showed 01 01 19 */
+                bool pm = r[i].has_company && r[i].company_id == PUFFCO_COMPANY && r[i].mfg_len >= 2 && r[i].mfg[1] == 0x02;
+                if (k < nc) { if (r[i].rssi > c[k].rssi) c[k].rssi = r[i].rssi; if (pm) c[k].pairing = true; continue; }
                 if (nc == CAND_MAX) continue;
-                c[nc].a = r[i].addr; c[nc].type = r[i].addr_type; c[nc].rssi = r[i].rssi; nc++;
+                c[nc].a = r[i].addr; c[nc].type = r[i].addr_type; c[nc].rssi = r[i].rssi; c[nc].pairing = pm; nc++;
                 LOG("found %s (rssi %d)\n", r[i].has_name ? r[i].name : "a Lorax device", r[i].rssi);
                 if (nc == 1 && end > hci_clock_ms() + 2000) end = hci_clock_ms() + 2000;   /* any others: 2 s more */
             }
@@ -163,6 +166,11 @@ int pl_connect(puffco_link_t *L) {
         if (!m) { LOG("none of the %d Puffco(s) heard is paired with this PS5\n", nc); return PL_E_NOT_PAIRED; }
         nc = m;
     }
+    if (L->allow_new) {                                                  /* some in pairing mode: only those */
+        int m = 0;
+        for (int k = 0; k < nc; k++) if (c[k].pairing) { c[m] = c[k]; nb[m] = nb[k]; known[m] = known[k]; m++; }
+        if (m) nc = m;
+    }
     /* the order to try them: one paired before first (no pairing mode needed), one that turned us away this run last
        (a Puffco not in pairing mode costs ~6 s), then the strongest signal */
     int order[CAND_MAX];
@@ -171,15 +179,18 @@ int pl_connect(puffco_link_t *L) {
         for (int j = i; j > 0; j--) {
             int a = order[j - 1], b = order[j];
             int ka = known[a], kb = known[b];
-            if (L->allow_new) { ka = ka == 1 ? 3 : ka; kb = kb == 1 ? 3 : kb; }   /* pairing a new one: new ones first */
+            if (L->allow_new) {                                          /* pairing: one in pairing mode, then new ones */
+                ka = c[a].pairing ? 4 : ka == 1 ? 3 : ka; kb = c[b].pairing ? 4 : kb == 1 ? 3 : kb;
+            }
             if (kb > ka || (kb == ka && c[b].rssi > c[a].rssi)) { order[j - 1] = b; order[j] = a; }
             else break;
         }
     int r = PL_E_NOTFOUND;
     for (int i = 0; i < nc; i++) {
         const uint8_t *b = c[order[i]].a.addr;
-        if (nc > 1) LOG("trying %02X:%02X:%02X:%02X:%02X:%02X (%d of %d%s)\n", b[5], b[4], b[3], b[2], b[1], b[0], i + 1, nc,
-                        known[order[i]] == 2 ? ", paired before" : known[order[i]] == 0 ? ", turned us away before" : "");
+        if (nc > 1) LOG("trying %02X:%02X:%02X:%02X:%02X:%02X (%d of %d%s%s)\n", b[5], b[4], b[3], b[2], b[1], b[0], i + 1, nc,
+                        known[order[i]] == 2 ? ", paired before" : known[order[i]] == 0 ? ", turned us away before" : "",
+                        c[order[i]].pairing ? ", in pairing mode" : "");
         if (known[order[i]] == 2) LOG("paired before: using its stored key\n");
         r = connect_to(L, nb[order[i]]);
         int at = -1;

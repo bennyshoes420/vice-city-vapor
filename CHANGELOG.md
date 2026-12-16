@@ -91,7 +91,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 - Connect only reconnects to a Puffco already paired with this PS5. A new (or forgotten) Puffco is paired only from
   the new **Pair new Puffco** row, after putting it in pairing mode: a Peak Pro accepts a new pairing even outside
   pairing mode, so Connect used to pair a forgotten Puffco again by itself.
-- The scan logs each Puffco's advert flags and data, to learn how a Puffco in pairing mode shows itself.
+- Pair new Puffco goes for a Puffco that advertises pairing mode (a Peak Pro's advert data reads 02 02 .. then), and
+  only falls back to the others when none does. The scan logs each Puffco's advert data.
 - Connects at the parameters a Peak Pro asks for (15 ms, 2 s timeout) from the start, so the link never has to change
   them: after each change the link dropped about 10 s later (PS5 logs, 2026-12-16).
 - On start, a few quick tries to reconnect the paired Puffco (the first one often failed to set up).
