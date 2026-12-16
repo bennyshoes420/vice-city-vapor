@@ -273,12 +273,14 @@ static void att_rx(const uint8_t *d, int n) {
 /* SMP responder: legacy Just Works */
 static void smp_send(const uint8_t *p, int n) { dev_send(6, p, n); }
 static void smp_rx(const uint8_t *d, int n) {
+    if (d[0] == 0x08 && n >= 17 && D.smp_step == 5) return;            /* the host's IRK */
+    if (d[0] == 0x09 && n >= 8 && D.smp_step == 5) { if (!memcmp(d + 2, HOST_ADDR, 6)) sim.host_identity++; return; }
     if (d[0] == 0x01 && n >= 7) {                                      /* Pairing Request */
         sim.pair_requests++;
         if (!sim.pairable) { uint8_t f[2] = { 0x05, 0x05 }; smp_send(f, 2); return; }
         memcpy(D.preq, d, 7);
         uint8_t p[7] = { 0x02, 0x03, 0x00, 0x09 /* bonding + SC: legacy is still chosen, we didn't ask for SC */,
-                         16, (uint8_t)(d[5] & 0x00), (uint8_t)(d[6] & 0x01) };
+                         16, (uint8_t)(d[5] & 0x02), (uint8_t)(d[6] & 0x03) };   /* like a Peak Pro: ids both ways */
         memcpy(D.pres, p, 7); smp_send(p, 7); D.smp_step = 1; return;
     }
     if (d[0] == 0x03 && n >= 17 && D.smp_step >= 1) {                 /* the host's confirm: answer with ours */
@@ -348,6 +350,10 @@ int hci_usb_cmd(hci_state_t *h, const uint8_t *c, int len) {
         if (ok && D.smp_step == 4) {
             uint8_t ei[17] = { 0x06 }; memcpy(ei + 1, sim.dev_ltk, 16); smp_send(ei, 17);
             uint8_t mi[11] = { 0x07, sim.dev_ediv & 0xFF, sim.dev_ediv >> 8 }; memcpy(mi + 3, sim.dev_rand, 8); smp_send(mi, 11);
+            if (D.pres[6] & 0x02) {
+                uint8_t ii[17] = { 0x08 }; memset(ii + 1, 0x42, 16); smp_send(ii, 17);
+                uint8_t ia[8] = { 0x09, 1 }; memcpy(ia + 2, DEV_ADDR, 6); smp_send(ia, 8);
+            }
             D.smp_step = 5;
         }
         break; }

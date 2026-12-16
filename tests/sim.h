@@ -12,7 +12,7 @@ typedef struct {
     /* device bond */
     bool   dev_bonded; uint8_t dev_ltk[16], dev_rand[8]; uint16_t dev_ediv;
     /* counters */
-    int cmds, acl_out, oversize_acl, bad_pb, lost, pair_requests, confirm_failures, encryptions, refused_unencrypted,
+    int cmds, acl_out, oversize_acl, bad_pb, lost, pair_requests, host_identity, confirm_failures, encryptions, refused_unencrypted,
         lorax_cmds, writes, rssi_probes, disconnects, att_timeouts, boosts, last_mc;
 } sim_t;
 extern sim_t sim;

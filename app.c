@@ -200,6 +200,7 @@ static void run_cmd(int c) {
 static void *ble_thread(void *arg) {
     (void)arg;
     double retry_at = 0, next_fast = 0, next_full = 0;
+    int quick_tries = 0;                                            // fast reconnects left after a drop
     unsigned prof_todo = 0;                                         // slots still to read (bit i)
     bool was_up = false, powered_off = false;
     L.status = on_status;
@@ -226,13 +227,14 @@ static void *ble_thread(void *arg) {
                 was_up = false;
                 EDIT(g_snap.link = L_IDLE; g_snap.active_t0 = 0);
                 if (powered_off) { set_status("Powered off"); retry_at = 0; }
-                else { set_status("Lost the Puffco, reconnecting"); retry_at = now + 5; }
+                else { set_status("Lost the Puffco, reconnecting"); retry_at = now + 2; quick_tries = 3; }
                 powered_off = false;
             }
             if (c == C_CONNECT || (retry_at && now >= retry_at)) {
                 retry_at = 0;
                 int r = pl_connect(&L);
                 if (r == PL_OK) {
+                    quick_tries = 0;
                     if (L.bond_changed) save_bond();
                     was_up = true; next_fast = next_full = 0; prof_todo = (1u << PUFFCO_PROFILES) - 1;
                     EDIT(snprintf(g_snap.name, sizeof g_snap.name, "%s", L.name); g_snap.link = L_ONLINE; g_snap.st.ok = 0;
@@ -248,7 +250,10 @@ static void *ble_thread(void *arg) {
                         set_status(m);
                     } else set_status(pl_error_text(r));
                     // a paired Puffco that's just out of reach: keep trying quietly
-                    if (L.bond.valid && r == PL_E_CONNECT) retry_at = phone_now() + 15;
+                    if (L.bond.valid && r == PL_E_CONNECT) {
+                        retry_at = phone_now() + (quick_tries > 0 ? 3 : 15);   // right after a drop: try again soon
+                        if (quick_tries > 0) { quick_tries--; set_status("Lost the Puffco, reconnecting"); }
+                    }
                 }
             }
         } else {

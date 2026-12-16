@@ -345,7 +345,7 @@ int ble_connect(hci_state_t *h, const bdaddr_t *addr, uint8_t addr_type, ble_con
         0x00, addr_type, 0, 0, 0, 0, 0, 0,    /* no filter list; peer type + address (below) */
         BLE_ADDR_PUBLIC,
         0x18, 0x00, 0x28, 0x00,               /* connection interval 30..50 ms */
-        0x00, 0x00, 0xC8, 0x00,               /* latency 0, supervision timeout 2 s */
+        0x00, 0x00, 0x58, 0x02,               /* latency 0, supervision timeout 6 s (2 s dropped under radio load) */
         0x00, 0x00, 0x00, 0x00 };
     memcpy(p + 6, addr->addr, 6);
     memset(conn, 0, sizeof *conn);

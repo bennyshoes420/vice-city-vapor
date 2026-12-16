@@ -120,6 +120,7 @@ static void scenario_first_pairing(puffco_link_t *L) {
     CHECK(r == PL_OK, "connect %d (%s)", r, pl_error_text(r));
     if (r) return;
     CHECK(sim.pair_requests == 1, "pairing requests %d", sim.pair_requests);
+    CHECK(sim.host_identity == 1, "our identity sent %d times", sim.host_identity);
     CHECK(sim_link_encrypted(), "link encrypted");
     CHECK(L->bond.valid && L->bond.keys.have_ltk && L->bond_changed, "bond with LTK");
     CHECK(!memcmp(L->bond.keys.ltk, sim.dev_ltk, 16) && L->bond.keys.ediv == sim.dev_ediv, "LTK matches the device's");

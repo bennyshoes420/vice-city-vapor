@@ -59,6 +59,7 @@ static void le_signal(gatt_client_t *gc, const uint8_t *d, uint16_t len) {
             ok ? "accepted" : "rejected");
         if (ok) {
             uint16_t h = gc->conn->handle;
+            if (to < 600) to = 600;                    /* keep its interval, but give the link 6 s before it counts as lost */
             uint8_t p[14] = { h & 0xFF, h >> 8, imin & 0xFF, imin >> 8, imax & 0xFF, imax >> 8, lat & 0xFF, lat >> 8,
                               to & 0xFF, to >> 8, 0, 0, 0, 0 };
             int r = hci_cmd(gc->hci, HCI_OP_LE_CONN_UPDATE, p, sizeof p, NULL, 0, 300, 1);

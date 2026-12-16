@@ -105,14 +105,16 @@ static int exchange(ctx_t *x, const uint8_t *out, int out_len, unsigned want, ui
 int smp_pair(hci_state_t *h, ble_conn_t *c, smp_keys_t *keys, smp_other_cb other, void *user) {
     ctx_t x = { h, c, other, user };
     memset(keys, 0, sizeof *keys);
-    /* IO NoInputNoOutput, no OOB, bonding (no MITM, no SC), 16-byte keys, we distribute nothing, it gives its LTK */
-    uint8_t preq[7] = { PAIR_REQ, 0x03, 0x00, 0x01, 16, 0x00, 0x01 }, pres[64], pdu[64];
+    /* IO NoInputNoOutput, no OOB, bonding (no MITM, no SC), 16-byte keys; like a phone, we give our identity and it
+       gives its LTK and identity (a Peak Pro answered our old "we give nothing" by staying in pairing mode) */
+    uint8_t preq[7] = { PAIR_REQ, 0x03, 0x00, 0x01, 16, 0x02, 0x03 }, pres[64], pdu[64];
     int r = exchange(&x, preq, 7, 1u << PAIR_RSP, pres);
     if (r < 0) return r;
     if (r < 7) return -8;
     int key_size = pres[4] < 16 ? pres[4] : 16;
     if (key_size < 7) { uint8_t f[2] = { PAIR_FAILED, 0x06 }; send_smp(&x, f, 2); return -6; }
-    LOG("pairing response: io %u, auth 0x%02x, key %d, it distributes 0x%02x\n", pres[1], pres[3], key_size, pres[6]);
+    LOG("pairing response: io %u, auth 0x%02x, key %d, it distributes 0x%02x, wants ours 0x%02x\n", pres[1], pres[3], key_size,
+        pres[6], pres[5]);
 
     uint8_t tk[16] = { 0 }, mrand[16], mconfirm[16], sconfirm[16], srand[16], check[16], stk[16];
     random_bytes(mrand, 16);
@@ -140,19 +142,33 @@ int smp_pair(hci_state_t *h, ble_conn_t *c, smp_keys_t *keys, smp_other_cb other
     c->encrypted = true;
     keys->key_size = (uint8_t)key_size;
 
-    /* key distribution, over the encrypted link: Encryption Information (LTK), then Master Identification */
-    if (pres[6] & 0x01) {
+    /* key distribution, over the encrypted link: the device's keys first (Encryption Information + Master
+       Identification = its LTK; Identity Information + Identity Address), then ours */
+    bool need_ltk = pres[6] & 0x01, need_id = pres[6] & 0x02, need_sign = pres[6] & 0x04;
+    if (need_ltk || need_id || need_sign) {
         unsigned want = (1u << ENC_INFO) | (1u << MASTER_ID) | (1u << ID_INFO) | (1u << ID_ADDR_INFO) | (1u << SIGN_INFO);
-        bool got_ltk = false, got_id = false;
+        bool got_enc = false, got_mid = false, got_irk = false, got_addr = false, got_sign = false;
         uint64_t end = hci_clock_ms() + 6000;
-        while (!(got_ltk && got_id) && hci_clock_ms() < end) {
+        while (!((!need_ltk || (got_enc && got_mid)) && (!need_id || (got_irk && got_addr)) && (!need_sign || got_sign))
+               && hci_clock_ms() < end) {
             r = recv_smp(&x, want, pdu, (int)(end - hci_clock_ms()));
             if (r < 0) break;
-            if (pdu[0] == ENC_INFO && r >= 17) { memcpy(keys->ltk, pdu + 1, 16); got_ltk = true; }
-            if (pdu[0] == MASTER_ID && r >= 11) { keys->ediv = pdu[1] | (pdu[2] << 8); memcpy(keys->rand, pdu + 3, 8); got_id = true; }
+            if (pdu[0] == ENC_INFO && r >= 17) { memcpy(keys->ltk, pdu + 1, 16); got_enc = true; }
+            if (pdu[0] == MASTER_ID && r >= 11) { keys->ediv = pdu[1] | (pdu[2] << 8); memcpy(keys->rand, pdu + 3, 8); got_mid = true; }
+            if (pdu[0] == ID_INFO && r >= 17) got_irk = true;
+            if (pdu[0] == ID_ADDR_INFO && r >= 8) got_addr = true;
+            if (pdu[0] == SIGN_INFO && r >= 17) got_sign = true;
         }
-        keys->have_ltk = got_ltk && got_id;
-        if (!keys->have_ltk) LOG("no long-term key received (lost?): next time pairs again\n");
+        keys->have_ltk = got_enc && got_mid;
+        if (need_ltk && !keys->have_ltk) LOG("no long-term key received (lost?): next time pairs again\n");
+        if (need_id && !(got_irk && got_addr)) LOG("its identity didn't arrive (lost?)\n");
+    }
+    if (pres[5] & 0x02) {                                  /* our identity: a fixed IRK (we never use a random address) */
+        uint8_t ii[17] = { ID_INFO }, ia[8] = { ID_ADDR_INFO, BLE_ADDR_PUBLIC };
+        for (int i = 0; i < 16; i++) ii[1 + i] = (uint8_t)(h->own_addr.addr[i % 6] ^ (0x5A + i * 0x1D));
+        memcpy(ia + 2, h->own_addr.addr, 6);
+        if (send_smp(&x, ii, 17) < 0 || send_smp(&x, ia, 8) < 0) LOG("sending our identity failed\n");
+        else LOG("sent our identity\n");
     }
     LOG("paired%s\n", keys->have_ltk ? " and bonded" : "");
     return 0;

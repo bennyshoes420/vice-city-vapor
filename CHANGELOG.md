@@ -63,6 +63,14 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 - The repo holds just the app: builds inside a FruitBasket 0.3.0 checkout and ships as `install-vice-city-vapor.elf`
   (FruitBasket store or a one-time send), plus `Vice-City-Vapor-AIO.elf` for no FruitBasket. Needs FruitBasket 0.2.9 or newer.
 
+- Fewer drops: the link now waits 6 s (was 2 s) without hearing the Puffco before it counts as lost, at the
+  interval the Puffco asks for. Drops were "supervision timeout" while the controller and the Puffco were busy.
+- A drop in the middle of reconnecting no longer throws away the pairing ("the stored key was refused" was really
+  the link already gone), and after a drop the app retries every few seconds by itself instead of stopping at
+  "Couldn't connect to the Puffco".
+- Pairing now trades identities both ways, like a phone does: we send ours and take the Puffco's. Untested guess
+  for the Peak Pro staying in its blue pairing pulse after connecting.
+
 ## v1.0.1 (2026-12-15)
 - First working release: pair a Peak Pro over the PS5's own Bluetooth, start / boost / stop heat cycles, battery,
   profiles, stealth, brightness, lantern. Shipped as an all-in-one ELF with FruitBasket 0.2.9.

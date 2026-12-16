@@ -105,6 +105,10 @@ static bool scan(puffco_link_t *L, bdaddr_t *a, uint8_t *t) {
 static void other_pdu(uint16_t cid, const uint8_t *d, uint16_t len, void *user) { gatt_on_pdu(user, cid, d, len); }
 
 static int fail(puffco_link_t *L, int e) {
+    if ((e == PL_E_AUTH || e == PL_E_GATT || e == PL_E_NEEDS_PAIRING) && !ble_link_up(&L->hci, &L->conn)) {
+        LOG("the link dropped mid-way: a connection problem, not a refusal\n");
+        e = PL_E_CONNECT;                                                /* the app tries again by itself */
+    }
     if (L->conn.connected) ble_disconnect(&L->hci, &L->conn);
     gatt_close(&L->gatt);
     L->linked = false;
@@ -140,6 +144,10 @@ int pl_connect(puffco_link_t *L) {
         int r = ble_encrypt(&L->hci, &L->conn, nb.keys.ltk, nb.keys.ediv, nb.keys.rand, 4000);
         if (r >= 0) secure = true;                                       /* (1: its event was lost; Lorax will tell) */
         else if (!ble_link_up(&L->hci, &L->conn)) return fail(L, PL_E_CONNECT);
+        else if (r != -0x05 && r != -0x06 && r != -ETIMEDOUT) {          /* 0x02 etc.: the link died under us, the key is fine */
+            LOG("securing failed (%d), not a key problem: keeping the key, connecting again\n", r);
+            return fail(L, PL_E_CONNECT);
+        }
         else { LOG("the stored key was refused (%d): pairing again\n", r); nb.keys.have_ltk = false; }
     }
     for (int round = 0; round < 2; round++) {
