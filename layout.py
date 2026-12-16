@@ -10,6 +10,7 @@ The 10 texts and 7 ints are few, so a page that isn't on screen lends its values
 each page's own when it comes up (PHONE_EV_PAGE). Always: TEXT(2) the Puffco's name, TEXT(3) the status line (the
 card's), INT(1) 100 (meters' max), INT(2) 1 while connected (Home, Profiles), INT(6) 1 while connected (Lighting,
 Color: a value may have at most 32 bindings), INT(5) the selected profile + 1 (0: none) for Home's colour dot.
+  Profiles INT(0) 1 while lists are off (the host has none): TEXT(0) TEXT(1) TEXT(4) TEXT(5) the plain rows
   Home     TEXT(0) big middle "412°" / "DONE"  TEXT(9) under it "0:42 LEFT"  TEXT(5) the pill "READY TO RIP"
            TEXT(8) the profile card "NEW PROFILE~n~562° | 1:09 | Extreme"  TEXT(6) battery "95%"  TEXT(1) "15-20 dabs"
            TEXT(7) bowl "70°"  TEXT(4) total dabs   INT(0) battery %   INT(4) bowl heat 0..100 (<= 8: safe to touch)
@@ -170,13 +171,23 @@ def home():
                                 section('SEC_Conn', 'CONNECTION'), conn], LP(), padding=0)
 
 
+PLAIN_TEXTS = (0, 1, 4, 5)   # Profiles' plain rows (lists off): page texts, not TEXT(2) / TEXT(3) (always the name and status)
+
+
 @app.page(1)
 def profiles():
     """The 4 profiles (Cross opens one), or one profile's editor (use it, name, temperature, time, vapor, colour, Save,
     Back): a list app.c fills."""
+    # required=False: where the host has lists off (FruitBasket turns them off for a game session when it can't make its
+    # row models), the app still opens; INT(0) = 1 then (on Profiles) and the plain rows below stand in (pick a profile, no editor)
     rows = list_view('LIST_Prof', rows=12, icons=TEX_DOTS, w=CW, row_h=pt(54), gap=pt(6), size=pt(17), sub_size=pt(13),
-                     bg=look.CELL, focus_bg=look.HILITE, sub_color=look.GRAY, lp=LP(m=(0, pt(10), 0, pt(12))))
-    return stack('STACK_Profiles', [section('SEC_PList', 'MY DEVICE'), rows], LP(), padding=0)
+                     bg=look.CELL, focus_bg=look.HILITE, sub_color=look.GRAY, lp=LP(m=(0, pt(10), 0, pt(12))), required=False)
+    plain = look.group('PPlain', [look.cell('ROW_PPlain%d' % i, 'Profile %d' % (i + 1), value_binding=bind_text(TEXT(PLAIN_TEXTS[i])),
+                                            ev='PUFFCO_PROF%d' % i, enabled=ON_LIGHTS, sep=i < 3) for i in range(4)])
+    note = label('TXT_PPlainNote', 'Cross uses a profile. Editing needs FruitBasket lists, which are off this game.',
+                 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(6), M, 0)), color=look.GRAY, size=pt(12))
+    fallback = stack('STACK_PPlain', [plain, note], LP(m=(0, pt(10), 0, pt(12))), padding=0, binding=bind_if('Visible', INT(0), 1))
+    return stack('STACK_Profiles', [section('SEC_PList', 'MY DEVICE'), rows, fallback], LP(), padding=0)
 
 
 @app.page(2)

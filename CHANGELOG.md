@@ -27,6 +27,9 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   stays for people who use FruitBasket.
 
 ### Fixes and other changes
+- Puffco no longer stops at a "Needs FruitBasket 0.2.9" screen when FruitBasket has its lists off for a game session
+  (seen with `Puffco-AIO.elf`). The Profiles list is optional now: without it, Profiles shows the 4 profiles as plain
+  rows you can pick, and the rest of the app works as usual.
 - Battery showed ~3000%: now reads the state of charge (`/p/bat/soc`).
 - Renamed Puffcos connect: found by the Lorax service, Puffco's Bluetooth address ranges, or peak / puffco / proxy /
   pivot in the name; `name.txt` adds more names.

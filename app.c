@@ -394,6 +394,21 @@ static void prof_line(const puffco_profile_t *p, char *out, size_t n) {   // "48
     snprintf(out, n, "%s%s%s", t, d, v);
 }
 
+static void plain_profiles(const snap_t *s, bool on) {     // lists off: Profiles' plain rows, TEXT(0..3) "Name · 485°F"
+    int sel = on && (s->st.ok & PF_PROFILE) ? s->st.profile : -1;
+    for (int i = 0; i < PUFFCO_PROFILES && i < 4; i++) {
+        const puffco_profile_t *p = &s->prof[i]; char t[160], sub[128];
+        if (!on) snprintf(t, sizeof t, "--");
+        else if (!p->ok) snprintf(t, sizeof t, "Reading...");
+        else {
+            sub[0] = 0; if (p->ok & HP_TEMP) snprintf(sub, sizeof sub, "%.0f°F", c_to_f(p->temp_c));
+            snprintf(t, sizeof t, "%s%.24s  %s", i == sel ? "> " : "", p->name[0] ? p->name : "Profile", sub);
+        }
+        static const int TX[4] = { 0, 1, 4, 5 };              // layout.py PLAIN_TEXTS
+        text_if_changed(TX[i], t);
+    }
+}
+
 static void list_refresh(const snap_t *s) {
     if (!g_lists) return;
     bool on = s->link == L_ONLINE;
@@ -814,6 +829,7 @@ void app_tick(double now) {
     case PG_LIGHTING: lighting_values(&s, ok); break;
     case PG_METRICS: metrics_values(&s, ok); break;
     case PAGE_COLOR: if (K.open) color_texts(); break;
+    case PG_PROFILES: phone_int(0, !g_lists); if (!g_lists) plain_profiles(&s, on); break;
     }
     list_refresh(&s);
 }
@@ -852,6 +868,8 @@ void app_event(int ev) {
     int c = ev == EV_PUFFCO_CONNECT ? C_CONNECT : ev == EV_PUFFCO_DISCONNECT ? C_DISCONNECT : ev == EV_PUFFCO_FORGET ? C_FORGET
           : ev == EV_PUFFCO_START ? C_START : ev == EV_PUFFCO_BOOST ? C_BOOST : ev == EV_PUFFCO_STOP ? C_STOP
           : ev == EV_PUFFCO_STEALTH ? C_STEALTH : ev == EV_PUFFCO_LANTERN ? C_LANTERN
-          : ev == EV_PUFFCO_POWEROFF ? C_POWEROFF : C_NONE;
+          : ev == EV_PUFFCO_POWEROFF ? C_POWEROFF
+          : ev == EV_PUFFCO_PROF0 ? C_PROF0 : ev == EV_PUFFCO_PROF1 ? C_PROF1 : ev == EV_PUFFCO_PROF2 ? C_PROF2
+          : ev == EV_PUFFCO_PROF3 ? C_PROF3 : C_NONE;
     if (c != C_NONE) { phone_log("event %d -> cmd %d", ev, c); push_cmd(c); }
 }
