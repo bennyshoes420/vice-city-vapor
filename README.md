@@ -22,10 +22,10 @@ What's new: [CHANGELOG.md](CHANGELOG.md)
 
 Two ways, both on a jailbroken PS5 with GTA VI 01.002.001:
 
-- **Puffco only (no FruitBasket):** send `Puffco-AIO.elf` from [Releases](../../releases/latest) with your payload
+- **Puffco only (no FruitBasket):** send `Vice-City-Vapor-AIO.elf` from [Releases](../../releases/latest) with your payload
   loader, once each boot. It carries the phone host it needs, installs the app and puts only Puffco on the phone.
 - **With [FruitBasket](https://github.com/hadobedo/FruitBasket):** open FruitBasket, go to **Get Apps** and install
-  **Puffco**; or send `install-puffco.elf` from [Releases](../../releases/latest) once. FruitBasket starts the app
+  **Puffco**; or send `install-vice-city-vapor.elf` from [Releases](../../releases/latest) once. FruitBasket starts the app
   from then on.
 
 ## First pairing
@@ -78,8 +78,9 @@ Pillow. The app builds inside a FruitBasket checkout:
 git clone https://github.com/hadobedo/FruitBasket
 git clone https://github.com/bennyshoes420/vice-city-vapor FruitBasket/apps/puffco
 cd FruitBasket/apps/puffco
-make release      # build/install-puffco.elf
-make aio          # build/Puffco-AIO.elf (Puffco only, no FruitBasket needed)
+make vcv          # both release ELFs: build/install-vice-city-vapor.elf and build/Vice-City-Vapor-AIO.elf
+make release      # build/install-puffco.elf (the same add-on under the SDK's name)
+make aio          # build/Vice-City-Vapor-AIO.elf (Vice City Vapor only, no FruitBasket needed)
 make bt-test      # the Bluetooth stack against a simulated PS5 controller and Peak Pro, on a PC
 make check        # FruitBasket's pre-release checks
 make dial-preview # the heat screen's frames on a PC (build/dial-frames.raw)

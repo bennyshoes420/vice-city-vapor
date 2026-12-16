@@ -7,7 +7,7 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 ### Vice City Vapor
 - The app is called **Vice City Vapor** on the phone (its home icon, title and About). Its id stays `puffco`, so
   settings, the pairing and store installs carry over. The repo is now `bennyshoes420/vice-city-vapor` (the old
-  `puffco-ps5` link redirects).
+  `puffco-ps5` link redirects). The release ELFs are `Vice-City-Vapor-AIO.elf` and `install-vice-city-vapor.elf`.
 
 ### Laid out like the Puffco app
 - Tabs are now **Home, Profiles, Lighting, Metrics** (was Puffco, Device, Profiles, Settings), plus a **Color** page.
@@ -27,8 +27,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   PS5 from the days the app sees the Puffco (the Puffco app's history is in its cloud).
 
 ### Puffco only, no FruitBasket
-- New `Puffco-AIO.elf` (`make aio`): one ELF to send, no FruitBasket install. It has FruitBasket's phone host built in
-  with the Puffco app and leaves the FruitBasket app out, so only Puffco shows on the phone. `install-puffco.elf`
+- New `Vice-City-Vapor-AIO.elf` (`make aio`): one ELF to send, no FruitBasket install. It has FruitBasket's phone host built in
+  with the Puffco app and leaves the FruitBasket app out, so only Puffco shows on the phone. `install-vice-city-vapor.elf`
   stays for people who use FruitBasket. Its console popups say **Vice City Vapor** ("Vice City Vapor is ready - launch
   the game").
 
@@ -48,7 +48,7 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   steppers each sit in their own navigation column (the game skipped a lone button between groups, so Up never reached
   it). About left the top bar and is a row at the bottom of Home; it shows the version and when that build was made.
 - Puffco no longer stops at a "Needs FruitBasket 0.2.9" screen when FruitBasket has its lists off for a game session
-  (seen with `Puffco-AIO.elf`). The Profiles list is optional now: without it, Profiles shows the 4 profiles as plain
+  (seen with `Vice-City-Vapor-AIO.elf`). The Profiles list is optional now: without it, Profiles shows the 4 profiles as plain
   rows you can pick, and the rest of the app works as usual.
 - Battery showed ~3000%: now reads the state of charge (`/p/bat/soc`).
 - Renamed Puffcos connect: found by the Lorax service, Puffco's Bluetooth address ranges, or peak / puffco / proxy /
@@ -56,8 +56,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
 - Heater target falls back to `/p/app/htr/ttag` where `/p/app/htr/tcmd` is missing.
 - New app icon: a Peak Pro drawing.
 - README credits puffsn0w, puffco-py, desk_Puff, PuffcoMonitor-ForPc, PuffcoBLE and GhostTooth.
-- The repo holds just the app: builds inside a FruitBasket 0.3.0 checkout and ships as `install-puffco.elf`
-  (FruitBasket store or a one-time send), plus `Puffco-AIO.elf` for no FruitBasket. Needs FruitBasket 0.2.9 or newer.
+- The repo holds just the app: builds inside a FruitBasket 0.3.0 checkout and ships as `install-vice-city-vapor.elf`
+  (FruitBasket store or a one-time send), plus `Vice-City-Vapor-AIO.elf` for no FruitBasket. Needs FruitBasket 0.2.9 or newer.
 
 ## v1.0.1 (2026-12-15)
 - First working release: pair a Peak Pro over the PS5's own Bluetooth, start / boost / stop heat cycles, battery,
