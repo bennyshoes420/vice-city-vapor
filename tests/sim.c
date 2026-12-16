@@ -398,6 +398,8 @@ static void tick(void) {
     if (D.connected && !D.mtu_answered && vclock > D.mtu_deadline) { sim.att_timeouts++; dev_disconnect(0x22); }
 }
 
+void hci_usb_queued(int *evt, int *acl) { *evt = 48; *acl = 16; }
+
 int hci_usb_pump(hci_state_t *h, int timeout_ms) {
     if (timeout_ms < 0) timeout_ms = 0;
     uint64_t limit = vclock + timeout_ms;

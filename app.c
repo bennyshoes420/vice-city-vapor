@@ -162,7 +162,13 @@ static void publish(const puffco_state_t *s) {
         o->ok |= s->ok);
 }
 
+// The Puffco answering nothing on a link the chip still calls up (seen after it went into pairing mode): after a few
+// timeouts in a row, drop the link so the reconnect below brings it back, rather than show Connected while dead.
+static int g_timeouts;
+static void note_result(int r) { if (r == -ETIMEDOUT) g_timeouts++; else if (r == 0) g_timeouts = 0; }
+
 static int check(int r, const char *what) {
+    note_result(r);
     if (r == 0) return 0;
     char s[64]; snprintf(s, sizeof s, "%s didn't go through", what); set_status(s);
     phone_log("%s: %d", what, r);
@@ -269,7 +275,12 @@ static void *ble_thread(void *arg) {
         } else if (c == C_DISCONNECT) {
             pl_disconnect(&L); retry_at = 0; was_up = false;
             EDIT(g_snap.link = L_IDLE); set_status("Disconnected"); publish_devices(false);
-        } else if (!pl_up(&L)) {
+        } else if (!pl_up(&L) || g_timeouts >= 3) {
+            if (g_timeouts >= 3) {
+                phone_log("the Puffco stopped answering (%d timeouts): reconnecting", g_timeouts);
+                pl_stalled(&L); pl_disconnect(&L);
+            }
+            g_timeouts = 0;
             if (was_up) {                                           // dropped: out of range, powered off...
                 was_up = false;
                 EDIT(g_snap.link = L_IDLE; g_snap.active_t0 = 0);
@@ -327,6 +338,7 @@ static void *ble_thread(void *arg) {
                 bool full = now >= next_full;
                 int r = puffco_read_state(&L.lrx, &s, full);
                 if (s.ok) publish(&s);
+                note_result(s.ok && r == -ETIMEDOUT ? 0 : r);       // (some answers came: it's alive)
                 if (r == -EINTR) continue;                          // a press is waiting: its command first, the poll after
                 next_fast = now + (g_shown ? 1.0 : 5.0);
                 if (full) next_full = now + (g_shown ? 10.0 : 30.0);

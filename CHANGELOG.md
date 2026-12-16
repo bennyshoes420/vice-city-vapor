@@ -50,6 +50,9 @@ release: in testing it couldn't hold a steady Bluetooth link yet.
   PS5's chip, shared with the DualSense, lost the link every few seconds at times (41 drops in 6 minutes).
 - (test21, under test) A link that drops while it is being set up is connected again at once instead of showing
   "Couldn't connect", and that no longer counts as a failed key (which used to force a fresh pairing).
+- (test22, under test) If the Puffco stops answering while the app still shows Connected (seen after it was put into
+  pairing mode), the app drops that link after 3 timeouts in a row and reconnects. Bluetooth reads that failed to be
+  queued again are put back, so the PS5's own Bluetooth stack can't slowly take all the Puffco's replies.
 - Buttons answer faster: a press goes before the Bluetooth poll and before the heat screen's next frame, and the phone
   shows it at once (Starting..., Stopping...). The heat screen runs at 20 fps while heating and 2 fps otherwise.
 - The Puffco no longer heats by itself while you move through the menus (the game sent Home's Start along with other

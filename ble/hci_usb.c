@@ -76,7 +76,22 @@ static int reap(hci_state_t *h) {
     return n;
 }
 
+/* A read whose resubmit failed would stay off the queue for good, and the kernel (which polls the same endpoints)
+   would then get more and more of our traffic: put any idle one back. */
+static int g_resubmit_fails;
+static void refill(hci_state_t *h) {
+    for (int i = 0; i < S_OUT; i++)
+        if (!g_busy[i] && submit_in(h, i) < 0 && g_resubmit_fails++ < 5) LOG("read %d could not be queued again\n", i);
+}
+
+void hci_usb_queued(int *evt, int *acl) {
+    int e = 0, a = 0;
+    for (int i = 0; i < S_OUT; i++) if (g_busy[i]) { if (i < N_EVT) e++; else a++; }
+    *evt = e; *acl = a;
+}
+
 int hci_usb_pump(hci_state_t *h, int timeout_ms) {
+    if (h->initialized) refill(h);
     int n = reap(h);
     if (n) return n;
     struct pollfd p = { .fd = h->fd, .events = POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM };

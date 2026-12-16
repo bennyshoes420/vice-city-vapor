@@ -144,7 +144,7 @@ static int connect_retry(puffco_link_t *L, puffco_bond_t nb) {
         L->made_link = false;
         r = connect_to(L, nb);
         if (r != PL_E_CONNECT || !L->made_link) break;
-        if (t < 2) { LOG("the link dropped while it was being set up: connecting again\n"); usleep(300 * 1000); }
+        if (t < 2) { LOG("the link dropped while it was being set up: connecting again\n"); usleep(1000 * 1000); }
     }
     return r;
 }
@@ -295,6 +295,15 @@ static int connect_to(puffco_link_t *L, puffco_bond_t nb) {               /* com
 bool pl_up(puffco_link_t *L) {
     if (L->linked && !ble_link_up(&L->hci, &L->conn)) { L->linked = false; gatt_close(&L->gatt); }
     return L->linked;
+}
+
+/* The Puffco stopped answering on a link the chip still calls up: log what the chip says before it is dropped */
+void pl_stalled(puffco_link_t *L) {
+    int8_t rssi = 0; int e, a;
+    int st = L->conn.connected ? ble_read_rssi(&L->hci, &L->conn, &rssi) : -1;
+    hci_usb_queued(&e, &a);
+    if (st == 0) LOG("no answers, but the chip still has the link (rssi %d); %d event and %d ACL reads queued\n", rssi, e, a);
+    else LOG("no answers; the chip says %d about the link; %d event and %d ACL reads queued\n", st, e, a);
 }
 
 void pl_disconnect(puffco_link_t *L) {

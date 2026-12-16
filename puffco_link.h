@@ -46,5 +46,6 @@ int  pl_connect(puffco_link_t *L);     /* PL_* */
 void pl_disconnect(puffco_link_t *L);
 void pl_shutdown(puffco_link_t *L);    /* also lets go of the Bluetooth controller */
 bool pl_up(puffco_link_t *L);
+void pl_stalled(puffco_link_t *L);    /* logs the link's state when the Puffco stops answering */
 const char *pl_error_text(int e);
 #endif

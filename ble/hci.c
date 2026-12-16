@@ -417,6 +417,13 @@ bool ble_link_up(hci_state_t *h, ble_conn_t *conn) {
     return conn->connected;
 }
 
+int ble_read_rssi(hci_state_t *h, ble_conn_t *conn, int8_t *rssi) {
+    uint8_t p[2] = { conn->handle & 0xFF, conn->handle >> 8 }, ret[4] = { 0 };
+    int st = hci_cmd(h, HCI_OP_READ_RSSI, p, 2, ret, sizeof ret, 300, 2);
+    if (st == 0) *rssi = (int8_t)ret[2];
+    return st;
+}
+
 static bool match_enc(const uint8_t *e, int len, void *c) {
     uint16_t hd = ((h_ctx_t *)c)->handle;
     if (e[0] == HCI_EVT_ENCRYPTION_CHANGE && len >= 6) return ((e[3] | (e[4] << 8)) & 0x0FFF) == hd;

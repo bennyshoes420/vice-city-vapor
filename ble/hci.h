@@ -124,6 +124,7 @@ int  hci_usb_open(hci_state_t *h);                                  /* 0 or -err
 void hci_usb_close(hci_state_t *h);
 int  hci_usb_cmd(hci_state_t *h, const uint8_t *cmd, int len);      /* opcode(2) len(1) params; 0 or -errno */
 int  hci_usb_acl_out(hci_state_t *h, const uint8_t *pkt, int len); /* one ACL packet (header + data); 0 or -errno */
+void hci_usb_queued(int *evt, int *acl);                            /* reads queued now (for the log) */
 int  hci_usb_pump(hci_state_t *h, int timeout_ms);                  /* waits for transfers, feeds hci_on_*; >0 got data */
 uint64_t hci_clock_ms(void);                                        /* monotonic milliseconds (virtual in the simulator) */
 /* called by the transport with each received transfer */
@@ -155,7 +156,8 @@ void ble_parse_adv(ble_adv_report_t *r);
 int  hci_find_function0(const uint8_t *cfg, int len);
 int  ble_connect(hci_state_t *h, const bdaddr_t *addr, uint8_t addr_type, ble_conn_t *conn, int timeout_ms);
 int  ble_disconnect(hci_state_t *h, ble_conn_t *conn);
-bool ble_link_up(hci_state_t *h, ble_conn_t *conn);   /* false once a Disconnection Complete for it came in */
+bool ble_link_up(hci_state_t *h, ble_conn_t *conn);
+int  ble_read_rssi(hci_state_t *h, ble_conn_t *conn, int8_t *rssi);   /* 0, or the HCI status (0x02: no such link) */   /* false once a Disconnection Complete for it came in */
 /* LE Start Encryption with this key: 0 = on, 1 = probably on (the event was lost), <0 = failed (-HCI status) */
 int  ble_encrypt(hci_state_t *h, ble_conn_t *conn, const uint8_t ltk[16], uint16_t ediv, const uint8_t rand[8],
                  int timeout_ms);
