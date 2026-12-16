@@ -24,6 +24,10 @@ What's new: [CHANGELOG.md](CHANGELOG.md)
 the phone and install **Vice City Vapor**. Or send `install-vice-city-vapor.elf` from [Releases](../../releases/latest)
 to your payload loader while FruitBasket runs. Updates come through the store.
 
+Not in the store list yet? Add this line to `/data/fruitbasket/sources.txt` on the PS5 and Vice City Vapor shows up in
+FruitBasket from this repo's own source:
+`https://github.com/bennyshoes420/vice-city-vapor/tree/fruitbasket-source`
+
 After installing a new version, close GTA VI fully and open it again: the game keeps the phone screen it first loaded.
 
 The all-in-one `Vice-City-Vapor-AIO.elf` (1.0.2) is retired: it carried its own copy of FruitBasket's phone host, which
