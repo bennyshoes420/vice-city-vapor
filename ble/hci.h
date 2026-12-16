@@ -90,6 +90,7 @@ typedef struct {
     bdaddr_t  peer;
     uint8_t   peer_type;
     bool      connected, encrypted;
+    uint16_t  interval, latency, timeout;   /* the link's parameters now (1.25 ms, events, 10 ms units) */
 } ble_conn_t;
 
 typedef struct { uint16_t len; uint8_t data[HCI_MAX_EVT_LEN]; } hci_evt_t;

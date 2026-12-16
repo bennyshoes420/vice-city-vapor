@@ -57,13 +57,18 @@ static void le_signal(gatt_client_t *gc, const uint8_t *d, uint16_t len) {
         hci_send_acl(gc->hci, gc->conn->handle, L2CAP_CID_LE_SIG, rsp, sizeof rsp);
         LOG("connection parameters asked: interval %.2f-%.2f ms, latency %u, timeout %u ms: %s\n", imin * 1.25, imax * 1.25, lat, to * 10u,
             ok ? "accepted" : "rejected");
-        if (ok) {
+        /* exactly what it asked: a Peak Pro checks the timeout too, and asked again and again while it was another
+           (test12 gave it 6 s); and no update when the link already has them (each one is a chance to lose the link) */
+        ble_conn_t *cn = gc->conn;
+        if (ok && cn->interval >= imin && cn->interval <= imax && cn->latency == lat && cn->timeout == to) {
+            LOG("the link already has them\n");
+        } else if (ok) {
             uint16_t h = gc->conn->handle;
-            if (to < 600) to = 600;                    /* keep its interval, but give the link 6 s before it counts as lost */
             uint8_t p[14] = { h & 0xFF, h >> 8, imin & 0xFF, imin >> 8, imax & 0xFF, imax >> 8, lat & 0xFF, lat >> 8,
                               to & 0xFF, to >> 8, 0, 0, 0, 0 };
             int r = hci_cmd(gc->hci, HCI_OP_LE_CONN_UPDATE, p, sizeof p, NULL, 0, 300, 1);
             if (r) LOG("connection update: status %d\n", r);
+            else { cn->interval = imax; cn->latency = lat; cn->timeout = to; }   /* (its completion isn't waited for) */
         }
     } else if (code == 0x12 || code == 0x14 || code == 0x16 || code == 0x17) {   /* other requests we don't serve */
         uint8_t rej[6] = { 0x01, id, 2, 0, 0, 0 };                                /* Command Reject: not understood */

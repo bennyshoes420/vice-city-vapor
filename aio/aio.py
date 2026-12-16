@@ -91,5 +91,14 @@ src = src.replace(anchor, '    printf("%s%s\\n", AIO_NAME, AIO_BUILT); fflush(st
                   + '    L("---- %s%s", AIO_NAME, AIO_BUILT);\n', 1)
 src = ('#ifndef AIO_NAME\n#define AIO_NAME "FruitBasket"\n#endif\n#ifndef AIO_BUILT\n#define AIO_BUILT ""\n#endif\n'
        '#include <stdio.h>\n' + src)
+# FB_NO_AUDIOD (the Makefile sets it): no app audio mixer. FruitBasket installs it and sends it to the loader as a
+# payload of its own, so the loader listed two payloads for one Vice City Vapor (PS5 test, 2026-12-16); the Puffco app makes
+# no sound. One already installed isn't started either.
+a1 = 'static void audiod_ensure(void) {\n'
+a2 = '    if (strcmp(kind, "payload")) return 0;\n'
+for a in (a1, a2):
+    if src.count(a) != 1: sys.exit('aio: %r not once in this host.c (FruitBasket changed?)' % a)
+src = src.replace(a1, a1 + '#ifdef FB_NO_AUDIOD\n    L("app audio: left out (this all-in-one makes no sound)"); return;\n#endif\n', 1)
+src = src.replace(a2, a2 + '#ifdef FB_NO_AUDIOD\n    if (!strcmp(slug, "audiod")) return 1;\n#endif\n', 1)
 p = os.path.join(out, 'host.c')
 if not os.path.exists(p) or open(p).read() != src: open(p, 'w').write(src)

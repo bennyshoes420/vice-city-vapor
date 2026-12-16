@@ -403,8 +403,13 @@ static void dial_tick(double now, const snap_t *s, bool on, unsigned ok) {
 
     // the picture: only while its page is on screen, at up to 30 fps
     if (!phone_live_picture_supported() || !phone_live_picture_visible()) { D.fresh = true; D.pending = false; return; }
+    // presses first: no new frame for 0.4 s after one (a frame is 64 KB through phoned to the game, and presses took
+    // 1.4-2.4 s to answer while frames went at 30 fps, PS5 test 2026-12-16); 20 fps while it heats, 2 otherwise
+    extern double g_last_press;
+    if (now - g_last_press < 0.4) return;
+    bool moving = mode == DIAL_PREHEAT || mode == DIAL_ACTIVE || d.since < 1.5;   // (a change fades in)
     if (now >= D.next_frame) {
-        D.next_frame = now + 1.0 / 31;
+        D.next_frame = now + (moving ? 1.0 / 20 : 0.5);
         if (D.fresh) { memset(g_prev, 0xff, sizeof g_prev); D.fresh = false; }   // no colour matches: all blocks redone
         dial_render(g_rgba, &d, now);
         if (dial_bc7(g_rgba, g_bc7, g_prev)) D.pending = true;
@@ -954,7 +959,9 @@ static double g_start_at;
 static void start_tick(double now) {
     if (g_start_at && now - g_start_at >= START_HOLD_S) { g_start_at = 0; phone_log("Start -> cmd %d", C_START); push_cmd(C_START); pending(C_START); }
 }
+double g_last_press;
 void app_event(int ev) {
+    g_last_press = phone_now();
     if (ev == EV_PUFFCO_START) { if (g_page == PG_HOME) g_start_at = phone_now(); else phone_log("Start ignored: not on Home (page %d)", g_page); return; }
     if (g_start_at && ev != EV_LOOK_NOP && ev != PHONE_EV_SHOWN && ev != PHONE_EV_HIDDEN) { g_start_at = 0; phone_log("Start dropped: event %d came with it", ev); }
     if (ev >= PHONE_EV_PAGE(0) && ev < PHONE_EV_PAGE(16)) {

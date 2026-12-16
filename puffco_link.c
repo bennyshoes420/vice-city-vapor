@@ -138,16 +138,18 @@ int pl_connect(puffco_link_t *L) {
     int nc = scan(L, c);
     if (!nc) return PL_E_NOTFOUND;
     puffco_bond_t nb[CAND_MAX];
-    int known[CAND_MAX];
+    int known[CAND_MAX];                                                 /* 2 paired before, 1 new, 0 turned us away */
     for (int k = 0; k < nc; k++) {
         memset(&nb[k], 0, sizeof nb[k]);
-        nb[k].valid = true; nb[k].addr = c[k].a; nb[k].addr_type = c[k].type; known[k] = 0;
+        nb[k].valid = true; nb[k].addr = c[k].a; nb[k].addr_type = c[k].type; known[k] = 1;
+        for (int i = 0; i < L->nrefused; i++) if (!memcmp(L->refused[i], c[k].a.addr, 6)) known[k] = 0;
         for (int i = 0; i < PL_KNOWN; i++)                               /* paired before: its keys and handles */
             if (L->known[i].valid && !memcmp(L->known[i].addr.addr, c[k].a.addr, 6)) {
-                nb[k] = L->known[i]; nb[k].addr_type = c[k].type; known[k] = 1; break;
+                nb[k] = L->known[i]; nb[k].addr_type = c[k].type; known[k] = 2; break;
             }
     }
-    /* the order to try them: one paired before first (no pairing mode needed), then the strongest signal */
+    /* the order to try them: one paired before first (no pairing mode needed), one that turned us away this run last
+       (a Puffco not in pairing mode costs ~6 s), then the strongest signal */
     int order[CAND_MAX];
     for (int k = 0; k < nc; k++) order[k] = k;
     for (int i = 1; i < nc; i++)
@@ -160,9 +162,16 @@ int pl_connect(puffco_link_t *L) {
     for (int i = 0; i < nc; i++) {
         const uint8_t *b = c[order[i]].a.addr;
         if (nc > 1) LOG("trying %02X:%02X:%02X:%02X:%02X:%02X (%d of %d%s)\n", b[5], b[4], b[3], b[2], b[1], b[0], i + 1, nc,
-                        known[order[i]] ? ", paired before" : "");
-        if (known[order[i]]) LOG("paired before: using its stored key\n");
+                        known[order[i]] == 2 ? ", paired before" : known[order[i]] == 0 ? ", turned us away before" : "");
+        if (known[order[i]] == 2) LOG("paired before: using its stored key\n");
         r = connect_to(L, nb[order[i]]);
+        int at = -1;
+        for (int j = 0; j < L->nrefused; j++) if (!memcmp(L->refused[j], b, 6)) at = j;
+        if (r == PL_OK && at >= 0) { L->nrefused--; memcpy(L->refused[at], L->refused[L->nrefused], 6); }   /* paired now */
+        if ((r == PL_E_NEEDS_PAIRING || r == PL_E_AUTH) && at < 0) {
+            if (L->nrefused == 4) { memmove(L->refused[0], L->refused[1], 18); L->nrefused = 3; }
+            memcpy(L->refused[L->nrefused++], b, 6);
+        }
         /* the next one only when this one turned us away (not in pairing mode, say); a lost link is just retried */
         if (r == PL_OK || (r != PL_E_NEEDS_PAIRING && r != PL_E_AUTH)) break;
         if (i + 1 < nc) LOG("that one refused: trying the next Puffco\n");

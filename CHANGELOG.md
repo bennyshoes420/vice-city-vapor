@@ -81,6 +81,13 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   the app's other settings. Connecting it again needs its pairing mode.
 - New **Paired Puffcos** page (Home > Connection): every Puffco paired with this PS5, the connected one marked, with
   Forget on each (press twice) and Forget all. It replaces Home's "Forget this Puffco" row.
+- The link gets exactly the connection parameters the Puffco asks for, and no update when it already has them. (A
+  longer timeout in test12 made the Peak Pro ask again and again, and each change was another chance to drop.)
+- A Puffco that turned the app away this run (not in pairing mode) is tried last, so it no longer costs ~6 s on every
+  connect.
+- Presses come first: the heat screen sends no frame for 0.4 s after a press, and runs at 20 fps while heating and
+  2 fps otherwise (it was 30 fps all the time; presses took 1.4-2.4 s to answer).
+- The all-in-one no longer installs or starts FruitBasket's app audio payload (the Puffco app makes no sound).
 
 ## v1.0.1 (2026-12-15)
 - First working release: pair a Peak Pro over the PS5's own Bluetooth, start / boost / stop heat cycles, battery,

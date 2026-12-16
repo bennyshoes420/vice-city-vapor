@@ -345,7 +345,7 @@ int ble_connect(hci_state_t *h, const bdaddr_t *addr, uint8_t addr_type, ble_con
         0x00, addr_type, 0, 0, 0, 0, 0, 0,    /* no filter list; peer type + address (below) */
         BLE_ADDR_PUBLIC,
         0x18, 0x00, 0x28, 0x00,               /* connection interval 30..50 ms */
-        0x00, 0x00, 0x58, 0x02,               /* latency 0, supervision timeout 6 s (2 s dropped under radio load) */
+        0x00, 0x00, 0x58, 0x02,               /* latency 0, supervision timeout 6 s (a Puffco that wants others asks) */
         0x00, 0x00, 0x00, 0x00 };
     memcpy(p + 6, addr->addr, 6);
     memset(conn, 0, sizeof *conn);
@@ -368,6 +368,8 @@ int ble_connect(hci_state_t *h, const bdaddr_t *addr, uint8_t addr_type, ble_con
                 LOG("connection failed: 0x%02x\n", e[3]); return -e[3];
             }
             conn->handle = (e[4] | (e[5] << 8)) & 0x0FFF;
+            int o = e[2] == HCI_LE_ENHANCED_CONN_COMPLETE ? 26 : 14;     /* (the enhanced one has two more addresses first) */
+            conn->interval = e[o] | (e[o + 1] << 8); conn->latency = e[o + 2] | (e[o + 3] << 8); conn->timeout = e[o + 4] | (e[o + 5] << 8);
         } else {
             /* nothing: out of range, or the Connection Complete went to the kernel. Cancel tells them apart. */
             int st2 = hci_cmd(h, HCI_OP_LE_CREATE_CONN_CANCEL, NULL, 0, NULL, 0, 300, 3);
@@ -383,7 +385,8 @@ int ble_connect(hci_state_t *h, const bdaddr_t *addr, uint8_t addr_type, ble_con
         conn->connected = true; conn->encrypted = false;
         if (h->disc_seen && h->disc_handle == conn->handle) h->disc_seen = false;
         h->acl_inflight = 0;   /* (queued PDUs stay: on USB the device's first ATT packet can beat this event) */
-        LOG("connected: handle 0x%04x\n", conn->handle);
+        LOG("connected: handle 0x%04x, interval %.2f ms, latency %u, timeout %u ms\n", conn->handle, conn->interval * 1.25,
+            conn->latency, conn->timeout * 10u);
         return 0;
     }
     return -ETIMEDOUT;
