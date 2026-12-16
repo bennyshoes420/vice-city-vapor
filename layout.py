@@ -106,6 +106,12 @@ M = pt(12)                     # the pages' side margin
 CW = look.W - 2 * M            # a full-width card
 
 
+def solo(name, item):
+    """A focusable that sits alone between groups in its own nav(None) column: the game skips a lone focusable there
+    (FruitBasket docs/pages.md), so Up never reached it and the page stayed scrolled down."""
+    return stack('NAV_' + name, [item], LP(), padding=0, behaviors=[nav(None)])
+
+
 def STOP():
     """A focus stop that does nothing on Cross: the D-pad steps through a page of tiles (the page scrolls with it), so Up
     reaches the top of the page before the nav bar's About."""
@@ -193,7 +199,7 @@ def home():
                                                      label('TXT_About', 'About Puffco ' + VERSION, 'WIDGET_SUBHEADER_TEXT',
                                                            LP(ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(15), 0, 0, 0)), color=look.LINK, size=pt(17))],
                                        LP(h=h), page_link(ABOUT, 0))])
-    return stack('STACK_Home', [hero, name, pill, prof, tiles, dabs, section('SEC_Heat', 'HEAT'), heat,
+    return stack('STACK_Home', [solo('Hero', hero), name, pill, solo('Start', prof), tiles, dabs, section('SEC_Heat', 'HEAT'), heat,
                                 section('SEC_Conn', 'CONNECTION'), conn, panel('PAN_AboutGap', [], LP(h=pt(16))), about], LP(), padding=0)
 
 
@@ -235,8 +241,8 @@ def lighting():
     stealth = look.group('Stealth', [sw('ROW_Stealth', 'Stealth mode', 'PUFFCO_STEALTH', 2)])
     note = label('TXT_StealthNote', 'Stealth dims the lights while you heat.', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(6), 0, 0)),
                  color=look.GRAY, size=pt(12))
-    return stack('STACK_Lighting', [section('SEC_Lantern', 'LANTERN'), lantern, panel('PAN_LGap', [], LP(h=pt(8))), anim,
-                                    section('SEC_Lights', 'LIGHTS'), bright, panel('PAN_LGap2', [], LP(h=pt(8))), stealth, note], LP(), padding=0)
+    return stack('STACK_Lighting', [section('SEC_Lantern', 'LANTERN'), lantern, panel('PAN_LGap', [], LP(h=pt(8))), solo('LAnim', anim),
+                                    section('SEC_Lights', 'LIGHTS'), solo('LBri', bright), panel('PAN_LGap2', [], LP(h=pt(8))), stealth, note], LP(), padding=0)
 
 
 @app.page(3)
@@ -263,7 +269,7 @@ def metrics():
                               txt('TXT_MBest', ' ', pt(24), pt(14), pt(30), binding=bind_text(TEXT(1)), style='WIDGET_HEADER_TEXT')], CW, th, m=(M, 0, 0, pt(8)), behaviors=STOP())
     note = label('TXT_MNote', 'Counted on this PS5 from the days the app sees your Puffco.', 'WIDGET_SUBHEADER_TEXT',
                  LP(ha='HALIGN_LEFT', m=(M + pt(4), pt(4), 0, 0)), color=look.GRAY, size=pt(11))
-    return stack('STACK_Metrics', [total, chart, cap, row1, best, note], LP(), padding=0)
+    return stack('STACK_Metrics', [solo('MTotal', total), solo('Chart', chart), cap, row1, solo('MBest', best), note], LP(), padding=0)
 
 
 @app.page('color')
@@ -287,7 +293,7 @@ def color():
     h = pt(40)
     acts = look.group('CActs', [action('ROW_CSave', 'Save', 'PUFFCO_COLOR_SAVE', ON_LIGHTS, h=h),
                                 action('ROW_CCancel', 'Cancel', 'PUFFCO_COLOR_CANCEL', None, color=look.RED, sep=False, h=h)])
-    return stack('STACK_Color', [name, wheel, hue, bri, pre, acts], LP(), padding=0)
+    return stack('STACK_Color', [name, wheel, solo('CHue', hue), solo('CBri', bri), solo('CPre', pre), acts], LP(), padding=0)
 
 
 if __name__ == '__main__':

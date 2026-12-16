@@ -35,8 +35,9 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   only counts on Home.
 - Profile colours read on newer Peak Pro firmware, which keeps them as 8 raw bytes: the Color page no longer says it
   couldn't read the colour, and the dots on Profiles and Home show each profile's colour.
-- Scrolling up no longer jumps to About: About left the top bar and is a row at the bottom of Home. It shows the
-  version and when that build was made.
+- Scrolling back up works on every page: the heat screen, Start, the Metrics cards and the Lighting and Color
+  steppers each sit in their own navigation column (the game skipped a lone button between groups, so Up never reached
+  it). About left the top bar and is a row at the bottom of Home; it shows the version and when that build was made.
 - Puffco no longer stops at a "Needs FruitBasket 0.2.9" screen when FruitBasket has its lists off for a game session
   (seen with `Puffco-AIO.elf`). The Profiles list is optional now: without it, Profiles shows the 4 profiles as plain
   rows you can pick, and the rest of the app works as usual.
