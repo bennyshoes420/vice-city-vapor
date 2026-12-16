@@ -189,7 +189,12 @@ def home():
     h = pt(42)
     heat = look.group('Heat', [action('ROW_Boost', 'Boost', 'PUFFCO_BOOST', ON, h=h),
                                action('ROW_Stop', 'Stop heating', 'PUFFCO_STOP', ON, color=look.RED, sep=False, h=h)])
-    conn = look.group('Conn', [info('ROW_Status', 'Status', bind_text(TEXT(3))),
+    # the status line on its own (a long one, "No Puffco among 22 devices...", ran over a "Status" title)
+    status = panel('ROW_Status', [rect('RECT_Cell', color=look.CELL, lp=FILL()),
+                                  label('TXT_Status', ' ', 'WIDGET_SUBHEADER_TEXT', LP(ha='HALIGN_LEFT', va='VALIGN_CENTER', m=(pt(15), 0, pt(15), 0)),
+                                        color=look.GRAY, size=pt(15), ellipsis=True, fit=True, binding=bind_text(TEXT(3))),
+                                  look.hair('RECT_Sep', LP(h=3, va='VALIGN_BOTTOM', m=(pt(15), 0, 0, 0)))], LP(h=pt(44)))
+    conn = look.group('Conn', [status,
                                action('ROW_Connect', 'Scan & connect', 'PUFFCO_CONNECT', OFF, h=h),
                                action('ROW_Disc', 'Disconnect', 'PUFFCO_DISCONNECT', ON, h=h),
                                action('ROW_Forget', 'Forget this Puffco', 'PUFFCO_FORGET', None, color=look.RED, h=h),

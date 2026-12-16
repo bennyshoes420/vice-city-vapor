@@ -25,8 +25,8 @@ static bool has_word(const char *s, const char *w) {
     for (size_t n = strlen(w); *s; s++) if (!strncasecmp(s, w, n)) return true;
     return false;
 }
-/* A Puffco is found by any of: Puffco's Lorax service in its advert (a renamed one keeps it), Puffco's Bluetooth
-   address range (a renamed one keeps that too), or a name with peak / puffco / proxy / pivot in it. Extra names (one
+/* A Puffco is found by any of: Puffco's Lorax service in its advert (a renamed one keeps it), Puffco's company id in
+   its advert, Puffco's Bluetooth address range (a renamed one keeps that too), or a name with peak / puffco / proxy / pivot in it. Extra names (one
    per line, any part of the name, any case) can go in name.txt next to the app, for anything those miss. */
 static const uint8_t PUFFCO_OUI[][3] = { { 0x84, 0x2E, 0x14 }, { 0x84, 0xFD, 0x27 }, { 0x0C, 0x43, 0x14 }, { 0xF7, 0x11, 0x95 } };
 static bool puffco_address(const bdaddr_t *a) {                       /* little-endian: addr[5] is the first byte */
@@ -47,8 +47,11 @@ static void load_names(void) {
     }
     fclose(f);
 }
+/* Puffco's Bluetooth company id in its adverts' manufacturer data (a Peak Pro: 0x0c03, PS5 scan
+   2026-12-16): it stays whatever the Puffco is named */
+#define PUFFCO_COMPANY 0x0c03
 static bool looks_like_puffco(const ble_adv_report_t *r) {
-    if (r->has_lorax_uuid || puffco_address(&r->addr)) return true;
+    if (r->has_lorax_uuid || puffco_address(&r->addr) || (r->has_company && r->company_id == PUFFCO_COMPANY)) return true;
     if (!r->has_name) return false;
     if (has_word(r->name, "peak") || has_word(r->name, "puffco") || has_word(r->name, "proxy") || has_word(r->name, "pivot"))
         return true;

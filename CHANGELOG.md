@@ -32,6 +32,8 @@ Versions follow the repo's commits: one squashed commit per release (2nd commit 
   the game").
 
 ### Fixes and other changes
+- Puffcos with a custom name are found: the scan also knows Puffco's Bluetooth company id (0x0c03) in the advert.
+- The connection status has its own row, so a long one no longer runs over the "Status" title.
 - Buttons answer faster: a press stops the Bluetooth status poll so its command goes first (presses waited up to 12 s
   behind a full read), and the phone shows it at once (Starting..., Stopping..., Selecting the profile...).
 - The Puffco no longer heats by itself while you move through the menus: the game sent Home's Start along with other
