@@ -1,0 +1,20 @@
+Vice City Vapor
+Copyright (C) 2026 bennyshoes420
+https://github.com/bennyshoes420/vice-city-vapor
+
+Vice City Vapor is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License version 3 (see LICENSE), with the additional term below.
+
+Additional term under GPLv3 section 7(b) (preservation of author attributions)
+
+Anyone who conveys this work, a modified version of it, or a work based on any part of it (code, Bluetooth and Lorax
+handling, layouts, art) must keep this attribution, readable by the people who use it:
+
+    Based on Vice City Vapor by bennyshoes420 - https://github.com/bennyshoes420/vice-city-vapor
+
+in both of these places:
+  1. the project's README (or its main description page), and
+  2. the app's own About page or credits screen, where it has one (its Appropriate Legal Notices).
+
+This NOTICE file must be kept with the source. This term covers the parts of this repository written for Vice City
+Vapor; FruitBasket's SDK and the other projects credited in README.md keep their own licenses.

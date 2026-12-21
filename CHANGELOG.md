@@ -2,6 +2,23 @@
 
 Versions follow the repo's commits: one squashed commit per release (2nd commit = v1.0.2).
 
+## v1.0.4 (2026-12-20)
+
+Takes turns with other Bluetooth apps. Built with the FruitBasket 0.3.7 SDK; still runs on FruitBasket 0.3.1 or newer.
+
+### Bluetooth turn-taking
+- Vice City Vapor claims the PS5's Bluetooth chip (`phone_claim("bluetooth")`, new in FruitBasket 0.3.7) before it
+  opens it, and gives it back when it lets the Puffco go: Disconnect, Forget, Power off, or a Connect that found
+  nothing and won't retry. Through a dropped link and its reconnects it keeps the chip, and closing the app or the game
+  lets it go by itself.
+- If another app that takes turns (FruitDabs, say) has the chip, Connect doesn't touch it and says
+  "Bluetooth in use by FruitDabs: disconnect it there". Disconnect there, then Connect here.
+
+### Credit
+- New `NOTICE`: Vice City Vapor's code is Copyright (C) 2026 bennyshoes420, and under GPLv3 section 7(b) anything
+  built from it must credit "Vice City Vapor by bennyshoes420" in its README and About page.
+- Code comments no longer name the people or Puffcos it was tested with.
+
 ## v1.0.3 (2026-12-16)
 
 In the FruitBasket store. One download: `install-vice-city-vapor.elf`, built with the FruitBasket 0.3.1 SDK, runs on

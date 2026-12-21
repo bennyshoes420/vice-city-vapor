@@ -236,6 +236,28 @@ static void run_cmd(int c) {
     }
 }
 
+// One app at a time on the PS5's Bluetooth chip (FruitBasket 0.3.7's phone_claim): taken before the chip is opened,
+// given back (and the chip closed) when the app lets the Puffco go: Disconnect, Forget, Power off, or a connect that
+// failed with no retry coming. Through a drop and its reconnects it stays ours. Exiting or crashing lets it go too.
+static bool g_claimed;
+static bool bt_claim(void) {
+    if (g_claimed) return true;
+    int r = phone_claim("bluetooth");
+    if (r == 1) {
+        char m[80]; snprintf(m, sizeof m, "Bluetooth in use by %.24s: disconnect it there", phone_holder("bluetooth"));
+        set_status(m);
+        return false;
+    }
+    if (r < 0) phone_log("bluetooth claim: error, going on without it");   // (never blocks the app)
+    g_claimed = r == 0;
+    return true;
+}
+static void bt_release(void) {
+    pl_shutdown(&L);
+    if (g_claimed) phone_release("bluetooth");
+    g_claimed = false;
+}
+
 static void *ble_thread(void *arg) {
     (void)arg;
     double retry_at = 0, next_fast = 0, next_full = 0;
@@ -271,7 +293,7 @@ static void *ble_thread(void *arg) {
                 memmove(g_kname[k], g_kname[k + 1], sizeof g_kname[0] * (PL_KNOWN - 1 - k)); g_kname[PL_KNOWN - 1][0] = 0;
             } else { memset(L.known, 0, sizeof L.known); memset(g_kname, 0, sizeof g_kname); cur = true; }
             if (cur) {
-                pl_disconnect(&L); memset(&L.bond, 0, sizeof L.bond); retry_at = 0; was_up = false;
+                bt_release(); memset(&L.bond, 0, sizeof L.bond); retry_at = 0; was_up = false;
                 EDIT(g_snap.name[0] = 0; g_snap.link = L_IDLE; g_snap.st.ok = 0; memset(g_snap.prof, 0, sizeof g_snap.prof));
             }
             put_known(); save_bond();                                 // (save_bond writes "bond" and the file)
@@ -283,7 +305,7 @@ static void *ble_thread(void *arg) {
             EDIT(g_snap.link = L_IDLE; g_snap.active_t0 = 0); publish_devices(false);
             push_cmd(C_PAIR); continue;
         } else if (c == C_DISCONNECT) {
-            pl_disconnect(&L); retry_at = 0; was_up = false;
+            bt_release(); retry_at = 0; was_up = false;
             EDIT(g_snap.link = L_IDLE); set_status("Disconnected"); publish_devices(false);
         } else if (!pl_up(&L) || g_timeouts >= 3) {
             if (g_timeouts >= 3) {
@@ -295,11 +317,14 @@ static void *ble_thread(void *arg) {
                 was_up = false;
                 EDIT(g_snap.link = L_IDLE; g_snap.active_t0 = 0);
                 publish_devices(false);
-                if (powered_off) { set_status("Powered off"); retry_at = 0; }
+                if (powered_off) { bt_release(); set_status("Powered off"); retry_at = 0; }
                 else { set_status("Lost the Puffco, reconnecting"); retry_at = now + 2; quick_tries = 3; }
                 powered_off = false;
             }
-            if (c == C_CONNECT || c == C_PAIR || (retry_at && now >= retry_at)) {
+            if ((c == C_CONNECT || c == C_PAIR || (retry_at && now >= retry_at)) && !bt_claim()) {
+                retry_at = 0; drop_queued_connects();                 // another app has the chip: Connect when it's free
+                EDIT(g_snap.link = L_IDLE);
+            } else if (c == C_CONNECT || c == C_PAIR || (retry_at && now >= retry_at)) {
                 retry_at = 0;
                 L.allow_new = c == C_PAIR;                          // only Pair new Puffco pairs one this PS5 doesn't know
                 if (c == C_PAIR) set_status("Looking for a Puffco in pairing mode...");
@@ -328,6 +353,7 @@ static void *ble_thread(void *arg) {
                         retry_at = phone_now() + (quick_tries > 0 ? 3 : 15);   // right after a drop: try again soon
                         if (quick_tries > 0) { quick_tries--; set_status("Lost the Puffco, reconnecting"); }
                     }
+                    if (!retry_at) bt_release();                      // no retry coming: give the chip back
                 }
             }
         } else {
