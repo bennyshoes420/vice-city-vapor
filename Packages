@@ -1,6 +1,6 @@
 Package: puffco
-Version: 1.0.3
-Date: 2026-12-16
+Version: 1.0.4
+Date: 2026-12-22
 Name: Vice City Vapor
 Description: Control a Puffco Peak Pro over the PS5's own Bluetooth
 Depiction: Pair your Peak Pro once, then use the in-game phone like the Puffco app. Home shows your Peak Pro lit in the heat profile's colour, with your profile, battery, bowl temperature and total dabs. Press Start and it turns into an animated heat screen: an arc that grows as the chamber heats, smoke pouring off it, a countdown while the cycle runs, and DONE at the end. Edit your four profiles (temperature, duration, vapor control, colour on a colour wheel), set the lantern's colour and animation, brightness and stealth mode, and see your dabs a day. Reconnects by itself after the first pairing, and stays connected until you disconnect.
@@ -9,8 +9,9 @@ Depiction: Pair your Peak Pro once, then use the in-game phone like the Puffco a
 Author: bennyshoes420
 Icon: apps/puffco/icon_7343f00ba1bf.bc7
 IconSHA256: 7343f00ba1bfca5c4209622ded45bebc546fc93f7f5d9513589caf4b40e6826a
-Filename: apps/puffco/puffco_1.0.3_ef16f74a.elf
-Size: 1196672
-SHA256: ef16f74a8e2c0be590980cfc88f0a2cda6accb2a764b83da5fc8ce5935ced955
-Readme: apps/puffco/README_484ec755.md
+Host: 0.2.0
+Filename: apps/puffco/puffco_1.0.4_be7f4551.elf
+Size: 1197264
+SHA256: be7f455171fc184db3f94176e1aebfa8e6eb635ef3ee4a3031647850c686e71b
+Readme: apps/puffco/README_a02816d8.md
 

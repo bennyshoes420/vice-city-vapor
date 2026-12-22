@@ -22,7 +22,9 @@ The all-in-one Vice-City-Vapor-AIO.elf (1.0.2) is retired: it carried its own co
 2. Hold the Puffco's button until it pulses blue (pairing mode).
 3. In GTA VI open the phone, then Vice City Vapor > Pair new Puffco.
 
-After that, Connect (or the app by itself) reconnects. To pair it again from scratch, Forget it on Paired Puffcos and repeat the steps. Don't run another PS5 Bluetooth payload (GhostTooth, HearBridge, BlueV...) at the same time.
+After that, Connect (or the app by itself) reconnects. To pair it again from scratch, Forget it on Paired Puffcos and repeat the steps.
+
+Other Bluetooth apps. Only one program can drive the PS5's Bluetooth chip at a time. From 1.0.4 Vice City Vapor takes turns with FruitBasket apps that do the same (FruitBasket 0.3.7's phone_claim("bluetooth")): while it's connected, they say it has the chip, and while one of them has it, Connect says which. Disconnect in one app before connecting in the other. Payloads outside FruitBasket (GhostTooth, HearBridge, BlueV...) don't take turns, so don't run them at the same time.
 
 ## Tabs
 
@@ -64,4 +66,6 @@ Not affiliated with Puffco, Rockstar Games, Take-Two or Sony.
 
 ## License
 
-GPLv3, the same as FruitBasket, whose SDK this app is built with. See LICENSE.
+GPLv3, the same as FruitBasket, whose SDK this app is built with. See LICENSE and NOTICE.
+
+Vice City Vapor's own code is Copyright (C) 2026 bennyshoes420. If you use any of it in your app, fork or rewrite, you must credit it, as NOTICE says (an additional term under GPLv3 section 7(b)).
